@@ -62,9 +62,29 @@ document.getElementById('air').onclick=function(e){e.preventDefault();sheet('Get
   b.appendChild(el('p','From Midway (MDW): Orange Line to Roosevelt, switch to the Red Line toward Howard, get off at Lawrence. About 1 hour.'));
   b.appendChild(el('p','Times are rough and change with traffic.','note'));
 })};
-function loadEvents(s,e){var a=D(s),z=D(e),y=a.getFullYear();
+// My Stay's events read ShallWe's dated cards (Build website, Dec 2: rules 39 to 45 of claude/basics/my-stay-events-dec2.md). Falls back to the fixed list when no dated card falls in the stay or the guide is not live or fails to load.
+function isoD(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function shortD(iso){var p=iso.split('-');return MO[+p[1]-1]+' '+(+p[2])}
+function loadEvents(s,e){var box=document.getElementById('ev');box.innerHTML='';box.appendChild(el('p','Loading…'));
+ api('/api/guide').then(function(d){
+  var today=isoD(new Date()),ups=[],run=[];
+  if(d&&d.live&&Array.isArray(d.places))d.places.forEach(function(p){
+   if(!p||!p.name||!p.from)return;var f=String(p.from),t=String(p.to||p.from);
+   if(f>e||t<s||t<today)return;
+   if(f>=today&&f>=s)ups.push({n:p.name,f:f,t:t});else run.push({n:p.name,f:f,t:t})});
+  if(!ups.length&&!run.length){loadFixedEvents(s,e);return}
+  ups.sort(function(x,y){return x.f<y.f?-1:x.f>y.f?1:(x.t<y.t?-1:x.t>y.t?1:0)});
+  run.sort(function(x,y){return x.t<y.t?-1:x.t>y.t?1:0});
+  var all=ups.concat(run),n=all.length;box.innerHTML='';
+  function when(c){if(c.f<=today&&c.t>=today&&c.f<today)return 'Now through '+shortD(c.t);if(c.t===c.f)return shortD(c.f);return shortD(c.f)+' to '+shortD(c.t)}
+  all.slice(0,5).forEach(function(c){var r=el('div','','row');r.appendChild(el('span',c.n));r.appendChild(el('b',when(c)));box.appendChild(r)});
+  var more=el('a',n>5?'See all '+n+' in ShallWe':'See them in ShallWe','btn alt');more.href='shallwe.html';more.style.marginTop='10px';box.appendChild(more);
+  box.appendChild(el('p','Dates can change. Check with the event before you go.','note'));
+ });
+}
+function loadFixedEvents(s,e){var a=D(s),z=D(e),y=a.getFullYear();
  var E=[['Restaurant Week','usually late January into early February',[1,20],[2,5]],['Chicago Auto Show','usually mid February',[2,8],[2,17]],['St. Patrick’s Day parades','around March 17',[3,10],[3,18]],['Chicago Marathon','early October',[10,6],[10,14]],['Pride Parade','last Sunday of June',[6,24],[6,30]],['Lollapalooza','around the start of August',[7,28],[8,5]],['Air and Water Show','mid August',[8,14],[8,22]],['Thanksgiving, Christkindlmarket','November into December',[11,15],[12,24]]];
- var box=document.getElementById('ev'),n=0;
+ var box=document.getElementById('ev'),n=0;box.innerHTML='';
  E.forEach(function(x){for(var yy=y;yy<=z.getFullYear();yy++){var s0=new Date(yy,x[2][0]-1,x[2][1]),e0=new Date(yy,x[3][0]-1,x[3][1]);if(s0<=z&&e0>=a){var r=el('div','','row');r.appendChild(el('span',x[0]));r.appendChild(el('b',x[1]));box.appendChild(r);n++;break}}});
  if(!n)box.appendChild(el('p','No big city events usually fall in your dates.'));
  box.appendChild(el('p','Typical timing, not exact dates.','note'))}

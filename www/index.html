@@ -26,7 +26,7 @@ main{overflow-x:clip}
 <g stroke="#fff" stroke-width="7"><line x1="0" y1="120" x2="340" y2="95"/><line x1="0" y1="200" x2="340" y2="190"/><line x1="130" y1="0" x2="150" y2="215"/><line x1="270" y1="0" x2="265" y2="215"/></g><g stroke="#fff" stroke-width="3.5"><line x1="0" y1="60" x2="340" y2="50"/><line x1="60" y1="0" x2="70" y2="215"/><line x1="200" y1="0" x2="205" y2="215"/></g>
 <line x1="0" y1="35" x2="340" y2="30" stroke="#C8102E" stroke-width="5"/><line x1="0" y1="168" x2="340" y2="160" stroke="#6B4A2B" stroke-width="5"/>
 <circle cx="170" cy="112" r="10" fill="#C8102E" stroke="#fff" stroke-width="3"/><text class="pin" x="102" y="136" fill="#222">Hermitage House</text>
-<g class="pin"><circle cx="270" cy="31" r="6" fill="#fff" stroke="#C8102E" stroke-width="3"/><text x="205" y="22" fill="#222">Lawrence · 15 min</text><circle cx="60" cy="168" r="6" fill="#fff" stroke="#6B4A2B" stroke-width="3"/><text x="60" y="186" fill="#222">Damen · 16 min</text><rect x="196" y="76" width="9" height="9" fill="#1B3358"/><text x="208" y="80" fill="#222">Metra · 8 min</text><rect x="228" y="150" width="9" height="9" fill="#2E7D32"/><text x="226" y="178" fill="#222">Mariano's · 8 min</text></g></svg><div class="am">Map sketch, not to scale.</div></div>
+<g class="pin"><circle cx="270" cy="31" r="6" fill="#fff" stroke="#C8102E" stroke-width="3"/><text x="205" y="22" fill="#222" data-walk="red" data-label="Lawrence">Lawrence · 22 min</text><circle cx="60" cy="168" r="6" fill="#fff" stroke="#6B4A2B" stroke-width="3"/><text x="60" y="186" fill="#222" data-walk="brown" data-label="Damen">Damen · 16 min</text><rect x="196" y="76" width="9" height="9" fill="#1B3358"/><text x="208" y="80" fill="#222" data-walk="metra" data-label="Metra">Metra · 5 min</text><rect x="228" y="150" width="9" height="9" fill="#2E7D32"/><text x="226" y="178" fill="#222" data-walk="marianos" data-label="Mariano's">Mariano's · 7 min</text></g></svg><div class="am">Map sketch, not to scale.</div></div>
 <div class="lnks" id="lnks"></div>
 <a class="btn alt" href="getting-around.html">More on trains, Metra and groceries</a>
 <a class="btn alt" href="#" id="air">Getting here from the airport</a>
@@ -35,7 +35,12 @@ main{overflow-x:clip}
 <h2>Events during your stay</h2><div class="card" id="ev"></div>
 <div id="box2"></div>
 </main>
-<script src="app.js"></script><script src="map.js"></script>
+<script src="app.js"></script><script src="walks.js"></script><script src="map.js"></script>
+<script>
+// The sketch's walk times come from the website's one list (walks.js), Dec 8, held.
+function sketchWalks(){document.querySelectorAll('[data-walk]').forEach(function(t){var s=walkStop(t.getAttribute('data-walk'));if(s&&s.mins)t.textContent=t.getAttribute('data-label')+' \u00b7 '+s.mins+' min'})}
+sketchWalks();loadWalks(function(){sketchWalks();if(window.refreshMapWalks)window.refreshMapWalks()});
+</script>
 <script>
 var LINKS=[['Red Line','/redline/'],['Brown Line','/brownline/'],['Metra','https://metra.com'],['Bus routes','/bus/']];
 LINKS.forEach(function(l){var a=el('a',l[0]);a.href='#';a.onclick=function(e){e.preventDefault();var u=l[1].indexOf('http')===0?l[1]:'https://www.transitchicago.com'+l[1];if(P.Browser)P.Browser.open({url:u});else window.open(u,'_blank')};document.getElementById('lnks').appendChild(a)});

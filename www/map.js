@@ -2,12 +2,17 @@
 (function () {
   var box = document.querySelector('.map'); if (!box) return;
   var started = false, house = null, map = null, failed = false;
+  // Dec 8 (held): the pins' walk times come from the website's one list (walks.js). Mariano's is searched at its real address,
+  // 1800 W Lawrence (it was "Clark Street", which is wrong).
   var STOPS = [
-    ['Lawrence station', 'Lawrence Red Line station, Chicago, IL', '15 min', '#C8102E'],
-    ['Damen station', 'Damen Brown Line station, Chicago, IL', '16 min', '#6B4A2B'],
-    ['Metra', 'Ravenswood Metra station, Chicago, IL', '8 min', '#1B3358'],
-    ['Mariano’s', 'Mariano’s, Clark Street, Chicago, IL', '8 min', '#2E7D32']
+    ['Lawrence station', 'Lawrence Red Line station, Chicago, IL', 'red', '#C8102E'],
+    ['Damen station', 'Damen Brown Line station, Chicago, IL', 'brown', '#6B4A2B'],
+    ['Metra', 'Ravenswood Metra station, Chicago, IL', 'metra', '#1B3358'],
+    ['Mariano’s', 'Mariano’s, 1800 W Lawrence Ave, Chicago, IL', 'marianos', '#2E7D32']
   ];
+  var pins = [];
+  function sub(key) { return typeof walkStop === 'function' ? walkWords(walkStop(key), true) : ''; }
+  window.refreshMapWalks = function () { pins.forEach(function (p) { try { p[0].subtitle = sub(p[1]); } catch (e) {} }); };
   function cleanAddr(a) {
     a = String(a).replace(/\s+/g, ' ').trim();
     a = a.replace(/[,;]?\s*(apt|apartment|unit|suite|ste|#)\s*\.?\s*[\w-]+/ig, '');
@@ -44,7 +49,7 @@
       search.search(s[1], function (err, res) {
         try {
           var it = res && res.places && res.places[0];
-          if (!err && it) adds.push(new mapkit.MarkerAnnotation(it.coordinate, { title: s[0], subtitle: s[2], color: s[3], glyphText: '•' }));
+          if (!err && it) { var m = new mapkit.MarkerAnnotation(it.coordinate, { title: s[0], subtitle: sub(s[2]), color: s[3], glyphText: '•' }); pins.push([m, s[2]]); adds.push(m); }
         } catch (e) {}
         fin();
       });

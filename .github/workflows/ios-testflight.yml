@@ -73,13 +73,29 @@ jobs:
             <key>uploadSymbols</key><true/>
           </dict></plist>
           PL
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${KEY_ID}.p8" \
-            -authenticationKeyID "$KEY_ID" \
-            -authenticationKeyIssuerID "$ISSUER"
+          upload() {
+            xcodebuild -exportArchive \
+              -archivePath "$RUNNER_TEMP/App.xcarchive" \
+              -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${KEY_ID}.p8" \
+              -authenticationKeyID "$KEY_ID" \
+              -authenticationKeyIssuerID "$ISSUER"
+          }
+          # If Apple times out, wait a minute and try once more. Any other error fails at once.
+          set +e
+          upload 2>&1 | tee "$RUNNER_TEMP/upload-try.log"
+          code=${PIPESTATUS[0]}
+          timed_out=no
+          if [ "$code" -ne 0 ] && grep -q "The request timed out" "$RUNNER_TEMP/upload-try.log"; then timed_out=yes; fi
+          rm -f "$RUNNER_TEMP/upload-try.log"
+          if [ "$timed_out" = yes ]; then
+            echo "Apple timed out. Waiting 60 seconds, then trying the upload once more."
+            sleep 60
+            upload
+            code=$?
+          fi
+          exit $code
       - name: Remove the key file
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"

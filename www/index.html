@@ -36,7 +36,7 @@ main{overflow-x:clip}
 <h2>Events during your stay</h2><div class="card" id="ev"></div>
 <div id="box2"></div>
 </main>
-<script src="app.js"></script><script src="map.js"></script><script src="stay-weeks.js"></script><script>(function(){var x=document.createElement('script');x.src=SITE+'/stay-weeks.js?v='+Date.now().toString().slice(0,-5);document.head.appendChild(x)})()</script>
+<script src="app.js"></script><script src="map.js"></script><script src="stay-weeks.js"></script>
 <script>
 var LINKS=[['Red Line','/redline/'],['Brown Line','/brownline/'],['Metra','https://metra.com'],['Bus routes','/bus/']];
 LINKS.forEach(function(l){var a=el('a',l[0]);a.href='#';a.onclick=function(e){e.preventDefault();var u=l[1].indexOf('http')===0?l[1]:'https://www.transitchicago.com'+l[1];if(P.Browser)P.Browser.open({url:u});else window.open(u,'_blank')};document.getElementById('lnks').appendChild(a)});
@@ -66,8 +66,9 @@ document.getElementById('air').onclick=function(e){e.preventDefault();sheet('Get
 // My Stay's events (website rules 39 to 51, claude/basics/my-stay-events-dec2.md; the website's public/account.html, main bb0f084, Dec 17, 2026).
 // The cards come from ShallWe's dated cards (/api/guide). A stay with more than two weeks left shows drop-downs: "Seasonal favorites" first,
 // then one per week ("Your first week, Jan 2 to 8", then plain dates), four weeks, then "Later in your stay". Two weeks or less: the plain list.
-// The grouping and its words come from the website's stay-weeks.js, read live when the phone is online; www/stay-weeks.js is the same file kept
-// for when it is not. The fixed list shows only when no dated card falls in the stay or the guide cannot load.
+// The grouping and its words come from www/stay-weeks.js, an exact copy of the website's public/stay-weeks.js (checked identical Dec 17).
+// It is bundled, not read live from the site (checker, Dec 17: safer for Apple review and the app's stored sign-in). When the website's
+// file changes, copy it here and build the app again. The fixed list shows only when no dated card falls in the stay or the guide cannot load.
 function isoD(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function shortD(iso){var p=iso.split('-');return MO[+p[1]-1]+' '+(+p[2])}
 function chiToday(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago'}).format(new Date())}catch(x){return isoD(new Date())}}
@@ -82,7 +83,7 @@ function loadEvents(s,e){var box=document.getElementById('ev');box.innerHTML='';
   function when(p){var l=p.to||p.from;if(p.from===l)return shortD(l);if(p.from<ref||(p.from<=today&&today<=e))return(today>=s&&today<=e?'Now through ':'Through ')+shortD(l);return shortD(p.from)+' to '+shortD(l)}
   function row(p,into){var r=el('div','','row');r.appendChild(el('span',p.name));r.appendChild(el('b',when(p)));into.appendChild(r)}
   box.innerHTML='';
-  var W=window.HHStayWeeks,wk=W&&W.group(list,s,e,today);
+  var W=window.HHStayWeeks,wk=null;try{wk=W&&W.group(list,s,e,today)}catch(x){wk=null}
   if(wk){wk.groups.forEach(function(g){
     var dd=el('details','','dd');if(g.open)dd.open=true;var sm=el('summary');sm.appendChild(el('span',g.label));sm.appendChild(el('small',W.count(g.items.length)));dd.appendChild(sm);
     var bx=el('div','','wk');if(!g.items.length)bx.appendChild(el('p','Nothing listed yet.','note'));g.items.forEach(function(p){row(p,bx)});dd.appendChild(bx);box.appendChild(dd)})}

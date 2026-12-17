@@ -14,6 +14,7 @@ main{overflow-x:clip}
 .rev{background:var(--green);color:#fff;border:0;border-radius:10px;padding:7px 14px;font:600 14px var(--body)}
 .wx{background:#fff;border-radius:14px;padding:2px 14px}.wx:empty{display:none}.wx .wr{display:flex;align-items:baseline;gap:10px;padding:9px 0;border-bottom:1px solid rgba(58,42,32,.1);font-size:15px}.wx .wr:last-child{border-bottom:0}.wx .wr span:first-child{flex:0 0 96px;font-weight:600}.wx .wr span:nth-child(2){flex:1;min-width:0;color:var(--soft)}.wx .wr b{flex:none;white-space:nowrap}.wx small{display:block;font-weight:400;font-size:12px;color:var(--soft)}
 #ev .row{flex-direction:column;align-items:flex-start;gap:0}#ev .row b{text-align:left;font-weight:500;color:var(--soft);font-size:14.5px}
+#ev details.dd:first-child{border-top:0;margin-top:0}#ev details.dd>summary small{font-weight:400;font-size:14.5px;color:var(--soft);margin-left:auto;white-space:nowrap}#ev details.dd>summary span{flex:1}#ev .wk{padding:0 0 10px 12px;border-left:3px solid #EBCBC2;margin-bottom:10px}#ev .wk .row:last-child{border-bottom:0}
 </style></head>
 <body><main>
 <div class="hero"><span class="seeds" aria-hidden="true"><img class="seed s1" src="img/seed-green.svg" alt=""><img class="seed s2" src="img/seed-blush.svg" alt=""><img class="seed s3" src="img/seed.svg" alt=""><img class="seed s4" src="img/seed-blush.svg" alt=""><img class="seed s5" src="img/seed-green.svg" alt=""><img class="seed s6" src="img/seed-blush.svg" alt=""><img class="seed s7" src="img/seed-green.svg" alt=""><img class="seed s8" src="img/seed.svg" alt=""><img class="seed s9" src="img/seed-blush.svg" alt=""></span><div class="mast"><img class="wash" src="img/wash.webp" alt=""><div class="h">Hermitage</div><div class="s">House</div><div class="c">Chicago</div><div class="a">Andersonville</div></div><div class="wc" id="wc">Welcome home</div>
@@ -35,7 +36,7 @@ main{overflow-x:clip}
 <h2>Events during your stay</h2><div class="card" id="ev"></div>
 <div id="box2"></div>
 </main>
-<script src="app.js"></script><script src="map.js"></script>
+<script src="app.js"></script><script src="map.js"></script><script src="stay-weeks.js"></script>
 <script>
 var LINKS=[['Red Line','/redline/'],['Brown Line','/brownline/'],['Metra','https://metra.com'],['Bus routes','/bus/']];
 LINKS.forEach(function(l){var a=el('a',l[0]);a.href='#';a.onclick=function(e){e.preventDefault();var u=l[1].indexOf('http')===0?l[1]:'https://www.transitchicago.com'+l[1];if(P.Browser)P.Browser.open({url:u});else window.open(u,'_blank')};document.getElementById('lnks').appendChild(a)});
@@ -62,9 +63,39 @@ document.getElementById('air').onclick=function(e){e.preventDefault();sheet('Get
   b.appendChild(el('p','From Midway (MDW): Orange Line to Roosevelt, switch to the Red Line toward Howard, get off at Lawrence. About 1 hour.'));
   b.appendChild(el('p','Times are rough and change with traffic.','note'));
 })};
-function loadEvents(s,e){var a=D(s),z=D(e),y=a.getFullYear();
+// My Stay's events (website rules 39 to 51, claude/basics/my-stay-events-dec2.md; the website's public/account.html, main bb0f084, Dec 17, 2026).
+// The cards come from ShallWe's dated cards (/api/guide). A stay with more than two weeks left shows drop-downs: "Seasonal favorites" first,
+// then one per week ("Your first week, Jan 2 to 8", then plain dates), four weeks, then "Later in your stay". Two weeks or less: the plain list.
+// The grouping and its words come from www/stay-weeks.js, an exact copy of the website's public/stay-weeks.js (checked identical Dec 17).
+// It is bundled, not read live from the site (checker, Dec 17: safer for Apple review and the app's stored sign-in). When the website's
+// file changes, copy it here and build the app again. The fixed list shows only when no dated card falls in the stay or the guide cannot load.
+function isoD(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function shortD(iso){var p=iso.split('-');return MO[+p[1]-1]+' '+(+p[2])}
+function chiToday(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago'}).format(new Date())}catch(x){return isoD(new Date())}}
+function loadEvents(s,e){var box=document.getElementById('ev');box.innerHTML='';box.appendChild(el('p','Loading…'));
+ api('/api/guide').then(function(d){
+  var today=chiToday(),ref=s>today?s:today,all=(d&&d.live&&Array.isArray(d.places))?d.places:[];
+  var list=all.filter(function(p){var l=p&&(p.to||p.from);return p&&p.name&&p.from&&!p.temp&&p.from<=e&&l>=s&&l>=today});
+  if(!list.length){loadFixedEvents(s,e);return}
+  // Hannah, Dec 2: what has not started yet first, by its first day; what is already running after, soonest to end first
+  list.sort(function(x,y){var ux=x.from>=ref?0:1,uy=y.from>=ref?0:1,la=x.to||x.from,lb=y.to||y.from;if(ux!==uy)return ux-uy;if(!ux&&x.from!==y.from)return x.from<y.from?-1:1;return la<lb?-1:la>lb?1:0});
+  // Dec 17: "Now through" only once the guest is here; before arrival a run that started earlier reads "Through Jan 3"
+  function when(p){var l=p.to||p.from;if(p.from===l)return shortD(l);if(p.from<ref||(p.from<=today&&today<=e))return(today>=s&&today<=e?'Now through ':'Through ')+shortD(l);return shortD(p.from)+' to '+shortD(l)}
+  function row(p,into){var r=el('div','','row');r.appendChild(el('span',p.name));r.appendChild(el('b',when(p)));into.appendChild(r)}
+  box.innerHTML='';
+  var W=window.HHStayWeeks,wk=null;try{wk=W&&W.group(list,s,e,today)}catch(x){wk=null}
+  if(wk){wk.groups.forEach(function(g){
+    var dd=el('details','','dd');if(g.open)dd.open=true;var sm=el('summary');sm.appendChild(el('span',g.label));sm.appendChild(el('small',W.count(g.items.length)));dd.appendChild(sm);
+    var bx=el('div','','wk');if(!g.items.length)bx.appendChild(el('p','Nothing listed yet.','note'));g.items.forEach(function(p){row(p,bx)});dd.appendChild(bx);box.appendChild(dd)})}
+  else list.slice(0,5).forEach(function(p){row(p,box)});
+  var n=list.length,more=el('a',wk||n>5?'See all '+n+' in ShallWe':'See them in ShallWe','btn alt');more.href='#';more.style.marginTop='10px';
+  more.onclick=function(ev){ev.preventDefault();openSite('/guide.html?stay='+s+','+e)};box.appendChild(more);
+  box.appendChild(el('p','Dates can change. Check with the event before you go.','note'));
+ });
+}
+function loadFixedEvents(s,e){var a=D(s),z=D(e),y=a.getFullYear();
  var E=[['Restaurant Week','usually late January into early February',[1,20],[2,5]],['Chicago Auto Show','usually mid February',[2,8],[2,17]],['St. Patrick’s Day parades','around March 17',[3,10],[3,18]],['Chicago Marathon','early October',[10,6],[10,14]],['Pride Parade','last Sunday of June',[6,24],[6,30]],['Lollapalooza','around the start of August',[7,28],[8,5]],['Air and Water Show','mid August',[8,14],[8,22]],['Thanksgiving, Christkindlmarket','November into December',[11,15],[12,24]]];
- var box=document.getElementById('ev'),n=0;
+ var box=document.getElementById('ev'),n=0;box.innerHTML='';
  E.forEach(function(x){for(var yy=y;yy<=z.getFullYear();yy++){var s0=new Date(yy,x[2][0]-1,x[2][1]),e0=new Date(yy,x[3][0]-1,x[3][1]);if(s0<=z&&e0>=a){var r=el('div','','row');r.appendChild(el('span',x[0]));r.appendChild(el('b',x[1]));box.appendChild(r);n++;break}}});
  if(!n)box.appendChild(el('p','No big city events usually fall in your dates.'));
  box.appendChild(el('p','Typical timing, not exact dates.','note'))}

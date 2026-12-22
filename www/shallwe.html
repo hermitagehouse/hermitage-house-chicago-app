@@ -1,143 +1,102 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>ShallWe</title><link rel="stylesheet" href="app.css"><style>
-.card .hn{font-style:italic}.card .hn b,.card .when b{font-style:normal;font-weight:600}.card .temp{color:var(--sw-red);font-weight:600}
-body.sw .card button.rm{display:inline-flex;width:auto;min-height:44px;margin:0 0 -8px;padding:0;background:none;border:0;box-shadow:none;color:var(--sw-navy);font-size:15px;text-decoration:underline;text-underline-offset:3px}
-</style></head>
-<body class="sw"><main><div class="swmark"><b>ShallWe<sup>™</sup></b><span>★ Curated by Hannah ★</span></div>
-<input id="q" type="search" placeholder="Search places" aria-label="Search places">
-<div class="chips"><label class="chip"><input type="checkbox" id="open"> Open now</label><label class="chip"><input type="checkbox" id="dog"> Dogs welcome</label><label class="chip"><input type="checkbox" id="veg"> Vegetarian</label></div>
-<p id="st" class="note">Loading.</p><div id="list"></div>
-<button class="alt" id="more" hidden>Show more</button>
-<button class="alt" id="plan">Ask Hannah to plan a night</button>
-<p class="note">Hours change. Call ahead when you can.</p>
-</main><script src="app.js"></script>
-<script>
-var list=document.getElementById('list'),st=document.getElementById('st'),moreB=document.getElementById('more'),fav={},ALL=[],shown=40,cache=null;
-document.getElementById('plan').onclick=function(){openSite('/shallwe-plan.html')};
-var DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-// What a guest can still go to, by the same rules as the website's guide page (public/guide.js), always by the Chicago date (Hannah, Dec 22, 2026).
-// The saved copy on the phone goes through the same rules, so an ended event stays hidden with no connection too.
-function chicagoDay(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
-var today=chicagoDay(),trip=null;
-function lastDay(p){return p.to||p.from||''}
-function isPast(p){return !!lastDay(p)&&lastDay(p)<today}
-var SEASON=['winter','winter','spring','spring','spring','summer','summer','summer','fall','fall','fall','winter'];
-// the season now, plus the seasons of the guest's own stay when this phone knows it
-function seasonsNow(){
-  var o={}; o[SEASON[+today.slice(5,7)-1]]=1;
-  if(trip&&trip.start&&trip.end&&trip.end>=today)for(var y=+trip.start.slice(0,4),m=+trip.start.slice(5,7),n=0;n<24&&y*100+m<=+trip.end.slice(0,4)*100+(+trip.end.slice(5,7));n++){o[SEASON[m-1]]=1;if(++m>12){m=1;y++}}
-  return o;
-}
-// only a plain season word, or a list of them, can hide a place; a sentence such as "All year, indoors." never does
-function inSeason(p,now){
-  var t=String(p.season||'').toLowerCase().trim(),W='(winter|spring|summer|fall|autumn)';
-  if(!new RegExp('^'+W+'([\\s,/&+-]+(and\\s+)?'+W+')*$').test(t))return true;
-  return t.split(/[^a-z]+/).some(function(w){return now[w==='autumn'?'fall':w]});
-}
-// Short closings with set dates, copied from SHORT_CLOSINGS in the website's public/guide.js (Dec 22, 2026). They start and end by themselves.
-// HOW IT REFRESHES: it doesn't on its own. The public list does not carry them, so when that list changes, copy it here and make a new app build.
-var SHORT_CLOSINGS = [
-  { name: 'Bad Butter', from: '2026-12-25', to: '2027-01-01', line: 'Closed for the holidays, Dec 25, 2026 to Jan 1, 2027.' }   // badbutterchicago.com, read Dec 21
-];
-// the line a closed place shows: its own "closed for now" line, or a short closing that covers today
-function shut(p){
-  if(p.temp)return p.temp;
-  var c=SHORT_CLOSINGS.filter(function(x){return x.name===p.name&&x.from<=today&&today<=x.to})[0]; return c?c.line:'';
-}
-// "Thu, Dec 31, 2026", "Jan 6 to Mar 24, 2027" or "Nov 20, 2026 to Jan 31, 2027"
-function dates(p){
-  var a=p.from,b=lastDay(p);
-  function wd(k){return DAYS[new Date(k+'T12:00:00Z').getUTCDay()]}
-  if(a===b)return wd(a)+', '+us(a);
-  return (a.slice(0,4)===b.slice(0,4)?us(a).replace(/, \d{4}$/,''):us(a))+' to '+us(b);
-}
-// true when the "When" line already gives the first day, the last day and the year, so the date is not said twice (each fact once)
-function whenHasDates(p){
-  var w=String(p.when||''),a=p.from,b=lastDay(p);
-  function md(k){return MO[+k.slice(5,7)-1]+'[a-z]*\\.? '+(+k.slice(8))}
-  function has(x){return new RegExp('\\b'+x+'(?!\\d)').test(w)}
-  return has(a.slice(0,4))&&has(b.slice(0,4))&&has(md(a))&&(has(md(b))||(a.slice(0,7)===b.slice(0,7)&&has(md(a)+' ?(-|\u2013|to|and|through) ?'+(+b.slice(8)))));
-}
-function line(label,text){var x=el('p','','when');x.appendChild(el('b',label+': '));x.appendChild(document.createTextNode(text));return x}
-// Hours, read exactly as the website's guide page reads them (DN, clock and parseHours are copied from public/guide.js; change them together):
-// "Mon-Thu 11am-10pm", "Fri, Sat 6pm-2am", "Daily 9-5". Anything it can't read is ignored.
-var DN = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
-function clock(h, m, ap) { h = +h; if (ap) { ap = ap.toLowerCase(); if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0; } return h * 60 + (+m || 0); }
-function parseHours(text) {
-  var rules = [];
-  String(text || '').split('\n').forEach(function (ln) {
-    var m = /^\s*(daily|every day|[a-z]{3}[a-z]*(?:\s*-\s*[a-z]{3}[a-z]*)?(?:\s*,\s*[a-z]{3}[a-z]*(?:\s*-\s*[a-z]{3}[a-z]*)?)*)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*$/i.exec(ln);
-    if (!m) return;
-    var days = {}, ds = m[1].toLowerCase();
-    if (ds === 'daily' || ds === 'every day') { for (var i = 0; i < 7; i++) days[i] = 1; }
-    else ds.split(',').forEach(function (part) {
-      var r = part.trim().split(/\s*-\s*/), a = DN[r[0].slice(0, 3)], b = r[1] ? DN[r[1].slice(0, 3)] : a;
-      if (a === undefined || b === undefined) return;
-      for (var d = a, n = 0; n < 8; n++, d = (d + 1) % 7) { days[d] = 1; if (d === b) break; }
-    });
-    var ap1 = m[4] || (m[7] && clock(m[2], 0, m[7]) < clock(m[5], 0, m[7]) ? m[7] : (m[7] === 'pm' ? 'am' : ''));
-    var o = clock(m[2], m[3], ap1), c = clock(m[5], m[6], m[7]);
-    if (c <= o) c += 1440;
-    rules.push({ days: days, o: o, c: c });
-  });
-  return rules;
-}
-// true when the place's own hours say it is open now (Chicago time), false when they say closed, null when unknown
-function isOpen(p){
-  if(shut(p))return false; if(p.exp||p.from)return null;
-  var rules=parseHours(p.hours); if(!rules.length)return null;
-  var g={}; new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date()).forEach(function(x){g[x.type]=x.value});
-  var d=DN[g.weekday.slice(0,3).toLowerCase()],t=(+g.hour)*60+(+g.minute);
-  return rules.some(function(r){return(r.days[d]&&t>=r.o&&t<Math.min(r.c,1440))||(r.c>1440&&r.days[(d+6)%7]&&t<r.c-1440)});
-}
-function match(p){
-  var q=document.getElementById('q').value.trim().toLowerCase();
-  if(q&&[p.name,p.type,p.hood,p.note,p.hnote].join(' ').toLowerCase().indexOf(q)<0)return false;
-  if(document.getElementById('dog').checked&&p.dog!=='yes')return false;
-  if(document.getElementById('veg').checked&&p.v!=='yes'&&p.v!=='all')return false;
-  if(document.getElementById('open').checked&&isOpen(p)!==true)return false;
-  return true;
-}
-// Hannah's own note stands in for the write-up, as on the website (a closing is written at the front of her note); Read more opens the whole write-up
-function words(p,c){
-  function same(x){return String(x||'').replace(/^Hannah:\s*/,'').replace(/[^a-z0-9]+/gi,' ').trim().toLowerCase()}
-  var note=p.note||'',cut=note.length>300?note.slice(0,300).replace(/\s+\S*$/,'')+'…':note,n=null;
-  if(p.hnote){var h=el('p','','hn'),m=/^(Hannah:)\s*([\s\S]*)$/.exec(p.hnote);
-    if(m){h.appendChild(el('b',m[1]));h.appendChild(document.createTextNode(' '+m[2]))}else h.textContent=p.hnote;
-    c.appendChild(h); if(!note||same(note)===same(p.hnote))return; n=el('p',note); n.hidden=true}
-  else if(note)n=el('p',cut);
-  if(!n)return; n.id='w'+(++wid); c.appendChild(n); if(!p.hnote&&cut===note)return;
-  var b=el('button','Read more','rm'); b.type='button'; b.setAttribute('aria-expanded','false'); b.setAttribute('aria-controls',n.id); b.setAttribute('aria-label','Read more about '+p.name);
-  b.onclick=function(){var o=b.getAttribute('aria-expanded')!=='true'; b.setAttribute('aria-expanded',o); b.textContent=o?'Read less':'Read more'; b.setAttribute('aria-label',b.textContent+' about '+p.name); if(p.hnote)n.hidden=!o;else n.textContent=o?note:cut};
-  c.appendChild(b);
-}
-var wid=0;
-function card(p){
-  var name=p.name,c=el('div','','card'); c.appendChild(el('h3',name));
-  var sub=[p.type,p.hood,p.price].filter(Boolean).join(' · '); if(sub)c.appendChild(el('p',sub,'note'));
-  if(p.from&&!whenHasDates(p))c.appendChild(line('Date',dates(p)));
-  if(p.when)c.appendChild(line('When',p.when));
-  if(shut(p))c.appendChild(el('p',shut(p),'temp'));
-  words(p,c);
-  var q=p.address||name+' Chicago',row=el('div','','row');
-  var f=el('button',fav[name]?'Saved':'Save','alt'); f.onclick=function(){fav[name]=!fav[name];kvSet('fav',JSON.stringify(fav));f.textContent=fav[name]?'Saved':'Save'}; row.appendChild(f);
-  var m=el('button','Map','alt'); m.onclick=function(){var u='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);if(P.Browser)P.Browser.open({url:u});else window.open(u)}; row.appendChild(m);
-  var s=el('button','Share','alt'); s.onclick=function(){var t=name+' - from Hermitage House Chicago';if(P.Share)P.Share.share({text:t});else if(navigator.share)navigator.share({text:t})}; row.appendChild(s);
-  c.appendChild(row); return c;
-}
-function draw(){
-  today=chicagoDay(); var now=seasonsNow(),r=ALL.filter(function(p){return !isPast(p)&&inSeason(p,now)&&match(p)}); list.textContent=''; r.slice(0,shown).forEach(function(p){list.appendChild(card(p))});
-  moreB.hidden=r.length<=shown; st.textContent=r.length+(r.length===1?' place':' places');
-}
-// the app can sit open overnight: when it comes back on a new day, the list is worked out again
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&ALL.length&&chicagoDay()!==today)draw()});
-moreB.onclick=function(){shown+=40;draw()};
-['q','open','dog','veg'].forEach(function(i){document.getElementById(i).oninput=function(){shown=40;draw()}});
-function pick(d){return d&&Array.isArray(d.places)?d.places:[]}
-// the list is large, so the saved copy lives in the phone's page storage rather than preferences
-kv('trip').then(function(v){try{trip=v?JSON.parse(v):null}catch(e){}return kv('fav')}).then(function(v){fav=v?JSON.parse(v):{}; try{cache=LS.getItem('guide')}catch(e){}
-  if(cache){ALL=JSON.parse(cache);draw()}
-  api('/api/guide').then(function(d){var items=pick(d).filter(function(p){return p.name});
-    if(items.length){ALL=items;try{LS.setItem('guide',JSON.stringify(items))}catch(e){}draw()}
-    else if(!cache)st.textContent='Could not load places. Check your connection.'});
-});
-</script></body></html>
+<!doctype html>
+<!-- Made by tools/sync-shallwe.mjs from the website's guide page. Do not edit by hand. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>ShallWe</title>
+<link rel="stylesheet" href="shallwe/site.css"><link rel="stylesheet" href="shallwe/places.css"><link rel="stylesheet" href="shallwe-app.css"></head>
+<body class="swbrand places">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="wash" filterUnits="userSpaceOnUse" x="-120" y="-120" width="840" height="320">
+    <feTurbulence type="fractalNoise" baseFrequency="0.008 0.03" numOctaves="2" seed="5" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="14" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feGaussianBlur in="d" stdDeviation="4.5" result="b"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="9" result="g"/>
+    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.5 1.25" result="ga"/>
+    <feComposite in="b" in2="ga" operator="in"/>
+  </filter>
+  <filter id="brush" x="-10%" y="-60%" width="120%" height="220%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.011 0.6" numOctaves="2" seed="11" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="16" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -3.4 0 0 0 2.5" result="gaps"/>
+    <feComposite in="d" in2="gaps" operator="in"/>
+  </filter>
+  <filter id="wcs" x="-20%" y="-20%" width="140%" height="140%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="8" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="10" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.03 0.5" numOctaves="2" seed="3" result="b"/>
+    <feColorMatrix in="b" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.2 0 0 0 2.1" result="ba"/>
+    <feComposite in="d" in2="ba" operator="in"/>
+  </filter>
+  <filter id="wobble" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="w"/>
+    <feDisplacementMap in="SourceGraphic" in2="w" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<main>
+<section class="wrap band stack" id="g-top" style="gap:20px">
+  <div class="ghero">
+    <h1>Shall<span>We</span><sup class="tm">™</sup></h1>
+    <p class="sw-city" aria-label="Chicago">Chicago</p>
+    <div class="row-st" aria-hidden="true"><svg class="st" viewBox="0 0 60 60" aria-hidden="true"><path d="M30.0 2.0L54.2 44.0L5.8 44.0ZM30.0 58.0L5.8 16.0L54.2 16.0Z"/></svg><svg class="st" viewBox="0 0 60 60" aria-hidden="true"><path d="M30.0 2.0L54.2 44.0L5.8 44.0ZM30.0 58.0L5.8 16.0L54.2 16.0Z"/></svg><svg class="st" viewBox="0 0 60 60" aria-hidden="true"><path d="M30.0 2.0L54.2 44.0L5.8 44.0ZM30.0 58.0L5.8 16.0L54.2 16.0Z"/></svg><svg class="st" viewBox="0 0 60 60" aria-hidden="true"><path d="M30.0 2.0L54.2 44.0L5.8 44.0ZM30.0 58.0L5.8 16.0L54.2 16.0Z"/></svg></div>
+    <p class="lede">ShallWe is a night out, or a whole weekend, planned for you by Hannah, who plans events and itineraries as a hobby.</p>
+    <!-- Dec 21, 2026 (repeats sweep; Hannah: each fact once per screen): the line above already says Hannah plans it, so this is the one button, shown only on the first screen (guide.js paint). The old card's heading and paragraph said the same thing again. -->
+    <p id="g-plan"><a class="gplan-a" href="shallwe.html">ShallWe plan something for you?</a></p>
+    <p class="lede" id="g-browse" hidden>Like to plan it yourself? Everything below is what Hannah draws from when she builds a plan: the places she would pick, with notes on each. Use them to put together exactly what she would, no help needed.</p>
+
+  </div>
+  <p class="note" id="g-soon">ShallWe, our list of favorite spots, is coming soon.</p>
+</section>
+<section class="wrap band stack" id="g-live" style="gap:20px" hidden>
+  <p class="eyebrow" id="g-preview" hidden>Preview, only you can see this</p>
+  <div id="g-stay" class="gstay" hidden>
+    <h2>Happening during your stay</h2>
+    <p class="note" id="g-stay-dates"></p>
+    <div id="g-stay-list" class="glist"></div>
+  </div>
+  <div class="gmoods" id="g-moods">
+    <h2 class="gmood-q">What are you in the mood for?</h2>
+    <p class="gmood-l">Tap one. Hannah picks the places.</p>
+    <div class="gmood-grid" id="g-mood-grid" role="group" aria-label="Moods"></div>
+    <p class="gmood-foot">Looking for one place by name? <button type="button" class="gback" id="g-search-link">Search</button></p>
+  </div>
+  <div class="gstep" id="g-step" hidden>
+    <p class="gbackp"><button type="button" class="gback" id="g-step-back">‹ Back</button></p>
+    <div class="gprog" aria-hidden="true"><i id="g-prog"></i></div>
+    <p class="gstep-n" id="g-step-n"></p>
+    <h2 class="gmood-q" id="g-step-q"></h2>
+    <p class="gmood-l" id="g-step-l"></p>
+    <div class="gmood-grid" id="g-step-grid" role="group"></div>
+    <p class="gstep-acts"><button type="button" class="gnext" id="g-step-next">Next</button><button type="button" class="gback" id="g-step-skip">Skip this one</button></p>
+  </div>
+  <div class="gmood-head" id="g-mood-head" hidden>
+    <p class="gbackp"><button type="button" class="gback" id="g-back">‹ Start over</button></p>
+    <p class="gmood-title"><span class="e" id="g-mood-e" aria-hidden="true"></span><span class="t" id="g-mood-t"></span></p>
+    <div class="gpills" id="g-pills" role="group" aria-label="Your picks and narrow-downs"></div>
+    <div class="gdrop" id="g-drop" hidden></div>
+    <p class="note" id="g-mood-sub" aria-live="polite"></p>
+  </div>
+  <div class="ghoods" id="g-hoods" hidden></div>
+  <div class="gempty" id="g-empty" hidden><p>Nothing matches all of that yet. Untick one above, or...</p><a class="gask" href="shallwe.html">Shall we have Hannah find it for you?</a></div>
+  <div class="gfilters" id="g-filters" role="group" aria-label="Filters" hidden>
+    <p class="gbackp"><button type="button" class="gback" id="g-back2">‹ All moods</button></p>
+    <div class="gdrops" id="g-drops" data-one="yes" aria-label="Filters"></div>
+    <div class="gpicked" id="g-picked" hidden></div>
+    <div class="gselects">
+      <label>Time of day<select id="g-time"><option value="">Any</option></select></label>
+      <label>Vibe<select id="g-vibe"><option value="">Any</option></select></label>
+      <label>Neighborhood<select id="g-hood"><option value="">Anywhere</option></select></label>
+      <label>Sort by<select id="g-sort"><option value="">Any</option><option value="events">Seasonal and events first</option><option value="az">A to Z</option><option value="near">Closest to the apartments</option><option value="price">Price, low to high</option></select></label>
+      <label>Search<input type="search" id="g-q" placeholder="Name or kind of place" autocomplete="off"></label>
+    </div>
+    <p class="gpicks" id="g-picks" hidden><span id="g-picks-t"></span> <button type="button" class="quiet" id="g-picks-x">Show everything</button></p>
+    <p class="note" id="g-count" aria-live="polite"></p>
+  </div>
+  <div id="g-list" class="glist"></div>
+  <p class="gmorewrap"><button type="button" id="g-more" class="gshowmore" hidden>Show more places</button></p>
+  <div id="g-notes" hidden>
+    <p class="note">A tag only shows when we know it. If something isn't tagged, check the menu or ask us.</p>
+    <p class="note gcheck">Hours, happy hours, menus and diet marks change. We check each place's own site, but please check with the place before you go, and ask about allergies.</p>
+  </div>
+  <p class="note gmorewrap" id="g-blockclub" style="text-align:center">Want even more to do this weekend? <a href="https://blockclubchicago.org/things-to-do/" target="_blank" rel="noopener">Block Club Chicago's Things To Do list</a> (opens in a new tab).</p>
+</section>
+</main>
+<script src="app.js"></script><script src="shallwe-app.js"></script><script src="shallwe/hh-back.js"></script><script src="shallwe/geo.js"></script><script src="stay-weeks.js"></script><script src="shallwe/guide.js"></script><script src="shallwe/evening.js"></script>
+</body></html>

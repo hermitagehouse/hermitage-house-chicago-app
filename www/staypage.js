@@ -128,6 +128,9 @@ function details(l, st) {
   api('/api/stay-details?id=' + encodeURIComponent(l.id) + '&t=' + encodeURIComponent(l.t)).then(function (d) {
     if (window.onDetails) window.onDetails(d);
     if (!d || !d.ok) return;   // routes not live yet, or the stay is not accepted: show nothing
+    // Dec 22, 2026 (site check of PR 3): the Payments card is drawn from THIS reply (/api/account/stay or /api/stay-details), the same figures the website's My Stay uses;
+    // the stay summary passed to show0 never carries payments, so the card never showed in the app before.
+    if (PAY && !DEMO) payCard(d.isBooker ? d.payments : null, PAY);
     var out = coOpen(d, st);
     wrap.appendChild(el('h2', out ? 'Checkout details' : 'Check-in details'));
     var c = el('div', '', 'card');

@@ -1,4 +1,7 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>ShallWe</title><link rel="stylesheet" href="app.css"></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>ShallWe</title><link rel="stylesheet" href="app.css"><style>
+.card .hn{font-style:italic}.card .hn b,.card .when b{font-style:normal;font-weight:600}.card .temp{color:var(--sw-red);font-weight:600}
+body.sw .card button.rm{display:inline-flex;width:auto;min-height:44px;margin:0 0 -8px;padding:0;background:none;border:0;box-shadow:none;color:var(--sw-navy);font-size:15px;text-decoration:underline;text-underline-offset:3px}
+</style></head>
 <body class="sw"><main><div class="swmark"><b>ShallWe<sup>™</sup></b><span>★ Curated by Hannah ★</span></div>
 <input id="q" type="search" placeholder="Search places" aria-label="Search places">
 <div class="chips"><label class="chip"><input type="checkbox" id="open"> Open now</label><label class="chip"><input type="checkbox" id="dog"> Dogs welcome</label><label class="chip"><input type="checkbox" id="veg"> Vegetarian</label></div>
@@ -13,8 +16,36 @@ document.getElementById('plan').onclick=function(){openSite('/shallwe-plan.html'
 var DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 function chicagoNow(){var p=new Date().toLocaleString('en-US',{timeZone:'America/Chicago',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).split(/[, :]+/);return{day:p[0],min:(+p[1]%24)*60+(+p[2])}}
 function mins(h,m,ap){h=+h%12;if(/p/i.test(ap))h+=12;return h*60+(+m||0)}
+// What a guest can still go to, by the same rules as the website's guide page (public/guide.js), always by the Chicago date (Hannah, Dec 22, 2026).
+// The saved copy on the phone goes through the same rules, so an ended event stays hidden with no connection too.
+function chicagoDay(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
+var today=chicagoDay(),trip=null;
+function lastDay(p){return p.to||p.from||''}
+function isPast(p){return !!lastDay(p)&&lastDay(p)<today}
+var SEASON=['winter','winter','spring','spring','spring','summer','summer','summer','fall','fall','fall','winter'];
+// the season now, plus the seasons of the guest's own stay when this phone knows it
+function seasonsNow(){
+  var o={}; o[SEASON[+today.slice(5,7)-1]]=1;
+  if(trip&&trip.start&&trip.end&&trip.end>=today)for(var y=+trip.start.slice(0,4),m=+trip.start.slice(5,7),n=0;n<24&&y*100+m<=+trip.end.slice(0,4)*100+(+trip.end.slice(5,7));n++){o[SEASON[m-1]]=1;if(++m>12){m=1;y++}}
+  return o;
+}
+// only a plain season word, or a list of them, can hide a place; a sentence such as "All year, indoors." never does
+function inSeason(p,now){
+  var t=String(p.season||'').toLowerCase().trim(),W='(winter|spring|summer|fall|autumn)';
+  if(!new RegExp('^'+W+'([\\s,/&+-]+(and\\s+)?'+W+')*$').test(t))return true;
+  return t.split(/[^a-z]+/).some(function(w){return now[w==='autumn'?'fall':w]});
+}
+// "Thu, Dec 31, 2026", "Jan 6 to Mar 24, 2027" or "Nov 20, 2026 to Jan 31, 2027"
+function dates(p){
+  var a=p.from,b=lastDay(p);
+  function wd(k){return DAYS[new Date(k+'T12:00:00Z').getUTCDay()]}
+  if(a===b)return wd(a)+', '+us(a);
+  return (a.slice(0,4)===b.slice(0,4)?us(a).replace(/, \d{4}$/,''):us(a))+' to '+us(b);
+}
+function line(label,text){var x=el('p','','when');x.appendChild(el('b',label+': '));x.appendChild(document.createTextNode(text));return x}
 // true when the place's own hours say it is open now, false when they say closed, null when unknown
 function isOpen(p){
+  if(p.temp)return false; if(p.exp||p.from)return null;
   if(!p.hours)return null; var n=chicagoNow(),line=null;
   p.hours.split('\n').forEach(function(l){if(l.indexOf(n.day)===0)line=l});
   if(!line)return null; if(/closed/i.test(line))return false;
@@ -23,16 +54,33 @@ function isOpen(p){
 }
 function match(p){
   var q=document.getElementById('q').value.trim().toLowerCase();
-  if(q&&[p.name,p.type,p.hood,p.note].join(' ').toLowerCase().indexOf(q)<0)return false;
+  if(q&&[p.name,p.type,p.hood,p.note,p.hnote].join(' ').toLowerCase().indexOf(q)<0)return false;
   if(document.getElementById('dog').checked&&p.dog!=='yes')return false;
   if(document.getElementById('veg').checked&&p.v!=='yes'&&p.v!=='all')return false;
   if(document.getElementById('open').checked&&isOpen(p)!==true)return false;
   return true;
 }
+// Hannah's own note stands in for the write-up, as on the website (a closing is written at the front of her note); Read more opens the whole write-up
+function words(p,c){
+  function same(x){return String(x||'').replace(/^Hannah:\s*/,'').replace(/[^a-z0-9]+/gi,' ').trim().toLowerCase()}
+  var note=p.note||'',cut=note.length>300?note.slice(0,300).replace(/\s+\S*$/,'')+'…':note,n=null;
+  if(p.hnote){var h=el('p','','hn'),m=/^(Hannah:)\s*([\s\S]*)$/.exec(p.hnote);
+    if(m){h.appendChild(el('b',m[1]));h.appendChild(document.createTextNode(' '+m[2]))}else h.textContent=p.hnote;
+    c.appendChild(h); if(!note||same(note)===same(p.hnote))return; n=el('p',note); n.hidden=true}
+  else if(note)n=el('p',cut);
+  if(!n)return; n.id='w'+(++wid); c.appendChild(n); if(!p.hnote&&cut===note)return;
+  var b=el('button','Read more','rm'); b.type='button'; b.setAttribute('aria-expanded','false'); b.setAttribute('aria-controls',n.id); b.setAttribute('aria-label','Read more about '+p.name);
+  b.onclick=function(){var o=b.getAttribute('aria-expanded')!=='true'; b.setAttribute('aria-expanded',o); b.textContent=o?'Read less':'Read more'; b.setAttribute('aria-label',b.textContent+' about '+p.name); if(p.hnote)n.hidden=!o;else n.textContent=o?note:cut};
+  c.appendChild(b);
+}
+var wid=0;
 function card(p){
   var name=p.name,c=el('div','','card'); c.appendChild(el('h3',name));
   var sub=[p.type,p.hood,p.price].filter(Boolean).join(' · '); if(sub)c.appendChild(el('p',sub,'note'));
-  if(p.note)c.appendChild(el('p',(p.note.length>300?p.note.slice(0,300).replace(/\s+\S*$/,'')+'…':p.note)));
+  if(p.from)c.appendChild(line('Date',dates(p)));
+  if(p.when)c.appendChild(line('When',p.when));
+  if(p.temp)c.appendChild(el('p',p.temp,'temp'));
+  words(p,c);
   var q=p.address||name+' Chicago',row=el('div','','row');
   var f=el('button',fav[name]?'Saved':'Save','alt'); f.onclick=function(){fav[name]=!fav[name];kvSet('fav',JSON.stringify(fav));f.textContent=fav[name]?'Saved':'Save'}; row.appendChild(f);
   var m=el('button','Map','alt'); m.onclick=function(){var u='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);if(P.Browser)P.Browser.open({url:u});else window.open(u)}; row.appendChild(m);
@@ -40,14 +88,16 @@ function card(p){
   c.appendChild(row); return c;
 }
 function draw(){
-  var r=ALL.filter(match); list.textContent=''; r.slice(0,shown).forEach(function(p){list.appendChild(card(p))});
+  today=chicagoDay(); var now=seasonsNow(),r=ALL.filter(function(p){return !isPast(p)&&inSeason(p,now)&&match(p)}); list.textContent=''; r.slice(0,shown).forEach(function(p){list.appendChild(card(p))});
   moreB.hidden=r.length<=shown; st.textContent=r.length+(r.length===1?' place':' places');
 }
+// the app can sit open overnight: when it comes back on a new day, the list is worked out again
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&ALL.length&&chicagoDay()!==today)draw()});
 moreB.onclick=function(){shown+=40;draw()};
 ['q','open','dog','veg'].forEach(function(i){document.getElementById(i).oninput=function(){shown=40;draw()}});
 function pick(d){return d&&Array.isArray(d.places)?d.places:[]}
 // the list is large, so the saved copy lives in the phone's page storage rather than preferences
-kv('fav').then(function(v){fav=v?JSON.parse(v):{}; try{cache=LS.getItem('guide')}catch(e){}
+kv('trip').then(function(v){try{trip=v?JSON.parse(v):null}catch(e){}return kv('fav')}).then(function(v){fav=v?JSON.parse(v):{}; try{cache=LS.getItem('guide')}catch(e){}
   if(cache){ALL=JSON.parse(cache);draw()}
   api('/api/guide').then(function(d){var items=pick(d).filter(function(p){return p.name});
     if(items.length){ALL=items;try{LS.setItem('guide',JSON.stringify(items))}catch(e){}draw()}

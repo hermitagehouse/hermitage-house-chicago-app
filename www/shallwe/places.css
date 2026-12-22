@@ -60,9 +60,9 @@ html{scroll-behavior:smooth}
 .gpop{position:fixed;inset:0;z-index:1000;background:rgba(43,33,28,.45);display:none;align-items:center;justify-content:center;padding:18px}
 .gpop.on{display:flex}
 .gpop:not(.on){display:none!important}   /* closed means gone: the list style (.places .glist, display:flex) was keeping the closed pop-up's dark layer on screen (Nov 5) */
-/* The X is the top layer, in its own strip above the card, so the card never covers it and it stays put while the card scrolls (QA, Nov 5: on every width the card sat on top of the X) */
+/* The X is the top layer, in its own 62px strip that never scrolls (Dec 22, 2026: scrolled words slid under it), so the card never covers it and it stays put while the card scrolls (QA, Nov 5: on every width the card sat on top of the X) */
 .gpop-box{position:relative;display:flex;flex-direction:column;width:min(560px,100%);max-height:min(86vh,100%);overflow:hidden;background:#FFFEF8;border-radius:18px;box-shadow:0 24px 60px rgba(20,17,15,.35);padding:0}
-.gpop-body{overflow:auto;overscroll-behavior:contain;padding:62px 22px 22px;min-height:0}
+.gpop-body{overflow:auto;overscroll-behavior:contain;margin-top:62px;padding:0 22px 22px;min-height:0}
 .gpop-x{position:absolute;z-index:3;top:10px;right:12px;width:44px;height:44px;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid rgba(58,42,32,.25);background:#fff;font-size:26px;line-height:1;color:var(--espresso);cursor:pointer;touch-action:manipulation}
 .places .gcard.inpop{border:0;border-top:4px solid var(--pblue);padding:10px 6px 0;min-height:0!important;box-shadow:none;cursor:default}
 .places .gcard.inpop::after{content:none}
@@ -143,11 +143,11 @@ body.places .note.gcheck{color:inherit;opacity:1}   /* Legal, Oct 16: the page-l
 .places .gsw{display:inline-flex;align-items:center;gap:8px}.places .gsw i{width:30px;height:18px;border-radius:9px;background:rgba(27,51,88,.22);position:relative;transition:background .2s}
 .places .gsw i::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .2s}
 .places .gsw[aria-pressed="true"] i{background:var(--pink)}.places .gsw[aria-pressed="true"] i::after{left:14px}.places .gsw[aria-pressed="true"]{background:#fff;color:var(--pink)}
-.places .gdrop{background:#fff;border:1.5px solid var(--pink);border-radius:16px;padding:4px 14px;margin-top:8px}
-.places .gdrop button{display:flex;align-items:center;gap:10px;width:100%;font:inherit;font-size:16px;color:var(--pink);background:none;border:0;border-top:1px solid rgba(27,51,88,.12);padding:11px 0;text-align:left;cursor:pointer}
-.places .gdrop button:first-child{border-top:0}.places .gdrop button .ck{width:20px;height:20px;border-radius:50%;border:1.5px solid rgba(27,51,88,.4);flex:none}
-.places .gdrop button[aria-pressed="true"]{font-weight:600}.places .gdrop button[aria-pressed="true"] .ck{background:var(--pink);border-color:var(--pink)}
-.places .gdrop button small{margin-left:auto;color:var(--psoft);font-size:13px}
+.places #g-drop{background:#fff;border:1.5px solid var(--pink);border-radius:16px;padding:4px 14px;margin-top:8px}
+.places #g-drop button{display:flex;align-items:center;gap:10px;width:100%;font:inherit;font-size:16px;color:var(--pink);background:none;border:0;border-top:1px solid rgba(27,51,88,.12);padding:11px 0;text-align:left;cursor:pointer}
+.places #g-drop button:first-child{border-top:0}.places #g-drop button .ck{width:20px;height:20px;border-radius:50%;border:1.5px solid rgba(27,51,88,.4);flex:none}
+.places #g-drop button[aria-pressed="true"]{font-weight:600}.places #g-drop button[aria-pressed="true"] .ck{background:var(--pink);border-color:var(--pink)}
+.places #g-drop button small{margin-left:auto;color:var(--psoft);font-size:13px}
 .places .ghoods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media (min-width:700px){.places .ghoods{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .places .ghoods .gmood{min-height:0;padding:14px 14px 12px}.places .ghoods .gmood .t{font-size:17px}

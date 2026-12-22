@@ -128,6 +128,9 @@ function details(l, st) {
   api('/api/stay-details?id=' + encodeURIComponent(l.id) + '&t=' + encodeURIComponent(l.t)).then(function (d) {
     if (window.onDetails) window.onDetails(d);
     if (!d || !d.ok) return;   // routes not live yet, or the stay is not accepted: show nothing
+    // Dec 22, 2026 (site check of PR 3): the Payments card is drawn from THIS reply (/api/account/stay or /api/stay-details), the same figures the website's My Stay uses;
+    // the stay summary passed to show0 never carries payments, so the card never showed in the app before.
+    if (PAY && !DEMO) payCard(d.isBooker ? d.payments : null, PAY);
     var out = coOpen(d, st);
     wrap.appendChild(el('h2', out ? 'Checkout details' : 'Check-in details'));
     var c = el('div', '', 'card');
@@ -192,7 +195,9 @@ function payCard(p, at) {
   if (!at || !p || typeof p !== 'object') return;
   at.innerHTML = '';
   var today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
-  function usd(n) { n = +n || 0; var whole = Math.abs(n % 1) < 0.005; return '$' + n.toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }); }
+  function usd(n) { n = +n || 0; return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }   // always with cents (Hannah, Dec 20, 2026: "$2,821.00")
+  function leftOf(r) { return r.left != null ? r.left : r.amount; }   // what is left on a part-paid payment (website, Dec 21, 2026)
+  function partOf(r) { return r.part > 0.004 ? usd(r.part) + ' of ' + usd(r.amount) + ' paid' : ''; }
   function rowWords(r) {
     if (r.paid) { var pd = String(r.paidOn || ''); if (pd.length === 10) return 'Paid ' + us(pd); if (pd.length === 7) return 'Paid ' + MO[+pd.slice(5, 7) - 1] + ' ' + pd.slice(0, 4); return 'Paid'; }
     var d = String(r.date || '');
@@ -200,7 +205,8 @@ function payCard(p, at) {
     if (d.length === 7) return d >= today.slice(0, 7) ? 'In ' + MO[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : 'Due now';
     return d > today ? 'By ' + us(d) : 'Due now';
   }
-  function kvRow(label, value, big) { var r = el('div', '', 'row'); var l = el('span', label); r.appendChild(l); var b = el('b', value); if (big) b.style.fontSize = '20px'; r.appendChild(b); return r; }
+  // Label (with its date line under it) on the left, the amount on the right, as on the website's My Stay card (Dec 22, 2026: the date line had become a third column)
+  function kvRow(label, value, big) { var r = el('div'); r.style.cssText = 'display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 0;border-bottom:1px solid rgba(58,42,32,.1)'; var l = el('span', label); l.style.cssText = 'flex:1;min-width:0'; r.appendChild(l); var b = el('b', value); b.style.cssText = 'flex:none;white-space:nowrap' + (big ? ';font-size:20px' : ''); r.appendChild(b); return r; }
   function small(text) { var sm = el('small', text); sm.style.cssText = 'display:block;color:var(--soft)'; return sm; }
   at.appendChild(el('h2', 'Payments'));
   var c = el('div', '', 'card');
@@ -212,10 +218,11 @@ function payCard(p, at) {
     c.appendChild(kvRow('Paid so far', usd(p.paid)));
     c.appendChild(kvRow('Still to pay', +p.owed > 0 ? usd(p.owed) : 'Nothing. Paid in full.'));
     var rows = p.rows || [];
-    if (p.next && rows.length > 1) { var nx = kvRow('Next payment (Payment ' + p.next.n + ' of ' + rows.length + ')', usd(p.next.amount)); var nxs = null; rows.forEach(function (r) { if (r.n === p.next.n) nxs = rowWords(r); }); if (nxs) nx.appendChild(small(nxs)); c.appendChild(nx); }
+    if (p.next && rows.length > 1) { var nx = kvRow('Next payment (Payment ' + p.next.n + ' of ' + rows.length + ')', usd(leftOf(p.next))); var nxs = null; rows.forEach(function (r) { if (r.n === p.next.n) nxs = [rowWords(r), partOf(p.next)].filter(Boolean).join(' \u00b7 '); }); if (nxs) nx.firstChild.appendChild(small(nxs)); c.appendChild(nx); }
     if (rows.length) {
-      var h = el('p', 'Your payments'); h.style.cssText = 'margin:14px 0 2px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)'; c.appendChild(h);
-      rows.forEach(function (r) { var rr = kvRow('Payment ' + r.n + ' of ' + r.of, usd(r.amount)); rr.appendChild(small(rowWords(r))); c.appendChild(rr); });
+      // Hannah, Dec 21, 2026: the whole list sits in a closed "View all payments" drop-down; a stay of one payment shows it plainly
+      var lst = c; if (rows.length > 1) { var dd = el('details', '', 'dd'); dd.style.cssText = 'border-top:0;margin-top:0'; dd.appendChild(el('summary', 'View all payments')); c.appendChild(dd); lst = dd; }
+      rows.forEach(function (r) { var cov = !r.paid && r.left != null && r.left <= 0.004; var rr = kvRow('Payment ' + r.n + ' of ' + r.of, usd(r.paid || cov ? r.amount : leftOf(r))); rr.firstChild.appendChild(small(cov ? 'Paid' : r.paid ? rowWords(r) : [rowWords(r), partOf(r)].filter(Boolean).join(' \u00b7 '))); lst.appendChild(rr); });
     }
   }
   if (!p.free) c.appendChild(el('p', 'These are the payments we have recorded. If you have just paid, give us a day to show it. Tell us if anything does not look right.', 'note'));

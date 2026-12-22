@@ -10,7 +10,7 @@
 .bar{position:sticky;bottom:78px;background:var(--cream,#F5EFE3);padding:10px 0;z-index:5}
 #fm label.ck{display:flex;gap:10px;align-items:flex-start;margin:10px 0}#fm label.ck input{width:auto;margin-top:4px}
 #fm .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}#fm .prow{display:grid;grid-template-columns:1.4fr 1fr .8fr;gap:6px;margin:6px 0}
-.quote{background:#fff;border:1px solid rgba(58,42,32,.12);border-radius:14px;padding:12px 14px;margin:12px 0}.quote strong{display:block;font:400 30px var(--display)}.quote small{display:block;color:var(--soft);margin:4px 0}.quote p{display:flex;justify-content:space-between;margin:4px 0}.quote p strong{display:inline;font:600 16px var(--body)}#fm select{width:100%;height:48px;border-radius:12px;border:1px solid rgba(58,42,32,.2);background:#fff;padding:0 10px;font:16px var(--body);margin-top:4px}#fm label.ck input[type=radio]{margin-top:2px}#fm label.ck{font-weight:400}
+.quote{background:#fff;border:1px solid rgba(58,42,32,.12);border-radius:14px;padding:12px 14px;margin:12px 0}.quote strong{display:block;font:400 30px var(--display)}.quote small{display:block;color:var(--soft);margin:4px 0}.quote p{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:4px 0}.quote p strong{flex:none;white-space:nowrap}.quote p strong{display:inline;font:600 16px var(--body)}#fm select{width:100%;height:48px;border-radius:12px;border:1px solid rgba(58,42,32,.2);background:#fff;padding:0 10px;font:16px var(--body);margin-top:4px}#fm label.ck input[type=radio]{margin-top:2px}#fm label.ck{font-weight:400}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{background:#fff;border:1px solid rgba(58,42,32,.15);border-radius:12px;padding:6px 10px;display:flex;gap:6px;align-items:center;font-size:14px}.chips input{width:auto;margin:0}
 details.cf{margin:8px 0}details.cf summary{cursor:pointer;font-weight:600}
 
@@ -87,7 +87,7 @@ function upd(err){
   bar.hidden=false;selT.innerHTML='';var go=document.getElementById('go');go.hidden=!(S0&&E0);
   if(err)selT.appendChild(el('p',err,'err'));
   if(S0&&!E0&&!err)selT.appendChild(el('p','First night '+nice(S0)+'. Now tap your checkout day.'));
-  if(S0&&E0){selT.appendChild(el('p','Your stay: '+nice(S0)+' to '+nice(E0)+' · '+nights(S0,E0)+' nights'));showPrice(S0,E0)}
+  if(S0&&E0){selT.appendChild(el('p','Your stay: '+nice(S0)+' to '+nice(E0)));showPrice(S0,E0)}
   if(!S0&&err)selT.appendChild(el('p',''))}
 function load(){
   calBox.innerHTML='<p>One moment.</p>';
@@ -104,7 +104,7 @@ var v1=document.getElementById('v1'),v2=document.getElementById('v2');
 var LIKES=['Wine','Cocktails','Beer','Coffee','Breakfast','Brunch','Dinner','Late night','Vegetarian friendly','Vegan friendly','Gluten free','Dog friendly','Live music','Theater','Museums','Parks and outdoors','Shopping','Date night','LGBTQ+ friendly','With kids','Fitness','Quiet and relaxing'];
 // Price up front, same numbers and words as the website's apartment page (Hannah, Nov 9)
 var QSEQ=0;
-function usd(x){return '$'+Number(x).toLocaleString('en-US',{minimumFractionDigits:x%1?2:0,maximumFractionDigits:2})}
+function usd(x){return '$'+Number(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}   // always with cents (Hannah, Dec 21, 2026)
 function showPrice(a,b){
   var n=++QSEQ,box=el('div','','pbar');selT.appendChild(box);box.appendChild(el('small','Getting your price...'));
   api('/api/quote?apt='+APT+'&start='+a+'&end='+b+'&code=&pets=0').then(function(q){
@@ -112,7 +112,8 @@ function showPrice(a,b){
     if(!q||!q.ok){box.appendChild(el('small',(q&&q.message)||'We couldn’t price those dates just now. You can still send a request.'));return}
     var t=q.without||q['with'];if(!t){return}
     var mon=t.monthly>0&&q.nights>=30,st=el('strong',usd(t.cash));st.appendChild(el('span',' for your '+q.nights+' nights','per'));box.appendChild(st);
-    box.appendChild(el('small',(mon?'About '+usd(Math.round(t.monthly))+' a month (a 30-night average). ':'')+'Everything included, and already our long-stay price. Pay by Zelle or bank transfer.'));
+    box.appendChild(el('small',(mon?'Average per 30 nights: '+usd(t.monthly)+'. ':'')+(t.garageAmt>0?'Cleaning is included. ':'Cleaning and one garage space are included. ')+'No hotel tax is added to this total. Pay by Zelle or cash.'));
+    box.appendChild(el('small',(t.schedule&&t.schedule.rows&&t.schedule.rows.length===1)?'The whole stay comes due when you book.':'Each payment shows the nights it covers and the date it is due.'));
     var bd=el('button','See the price breakdown','alt');bd.type='button';bd.style.marginTop='6px';bd.onclick=function(){breakdown(a,b,q,t,mon)};box.appendChild(bd)}).catch(function(){})}
 function breakdown(a,b,q,t,mon){
   var o=el('div','','pop'),inn=el('div','','in');o.appendChild(inn);
@@ -127,18 +128,18 @@ function breakdown(a,b,q,t,mon){
   else if(t.rate!=null)row(tb,q.nights+' nights at '+usd(t.rate),usd(t.stay));else row(tb,q.nights+' nights',usd(t.cash-(t.cleaning||0)-(t.pet||0)));
   if(t.cleaning)row(tb,'Cleaning',usd(t.cleaning));if(t.pet)row(tb,'Pet cleaning',usd(t.pet));
   row(tb,'One garage space',t.garageAmt>0?usd(t.garageAmt):'Included');row(tb,'Total',usd(t.cash),'tt');inn.appendChild(tb);
-  if(mon)inn.appendChild(el('p','Average for 30 nights: '+usd(Math.round(t.monthly))+' (the total for '+q.nights+' nights, spread over 30).','nt'));
+  if(mon)inn.appendChild(el('p','Average per 30 nights: '+usd(t.monthly)+' (the total for '+q.nights+' nights, spread over 30).','nt'));
   var rows=t.schedule&&t.schedule.rows||[];
   if(rows.length){inn.appendChild(el('h4','Your payments, if we confirm today'));var pt=document.createElement('table');
     rows.forEach(function(x){var when=x.date?'By '+nice(x.date):'Today';row(pt,when+(x.pct?' ('+x.pct+'%)':x.note?' ('+x.note+')':''),usd(x.amount))});inn.appendChild(pt)}
-  inn.appendChild(el('p','Everything included, and already our long-stay price. Pay by Zelle or bank transfer.','nt'));
+  inn.appendChild(el('p','No hotel tax is added to this total. Pay by Zelle or cash.','nt'));
   document.body.appendChild(o)}
-// "From $X a month" on each apartment, the same line as the website (figure comes from the site)
+// "From $X for 32 nights" on each apartment, the same line as the website (the figure from /api/from-prices is the 32-night total)
 var FROM=null;
-function applyFrom(){if(!FROM)return;['1','2'].forEach(function(a){var v=FROM['a'+a],p=document.getElementById('fp'+a);if(p&&v>0&&!p.firstChild){p.innerHTML='From <b></b> a month';p.querySelector('b').textContent=usd(v);p.appendChild(el('small','Everything included. A 30-night average; stays are 32 nights or more.'))}})}
+function applyFrom(){if(!FROM)return;['1','2'].forEach(function(a){var v=FROM['a'+a],p=document.getElementById('fp'+a);if(p&&v>0&&!p.firstChild){p.innerHTML='From <b></b> for 32 nights, cleaning and garage included.';p.querySelector('b').textContent='$'+Number(v).toLocaleString('en-US')}})}
 api('/api/from-prices').then(function(r){if(r&&r.ok){FROM=r;applyFrom()}}).catch(function(){});
 
-function money(n){return '$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})}
+function money(n){return usd(n)}
 function form(){
   v1.hidden=true;v2.hidden=false;window.scrollTo(0,0);var fm=document.getElementById('fm');fm.innerHTML='';
   var maxG=APT==='1'?4:6,last=null,seq=0,timer=null;
@@ -146,7 +147,7 @@ function form(){
   function inp(type,id,val){var i=document.createElement('input');i.type=type||'text';if(id)i.id=id;if(val!==undefined)i.value=val;return i}
   function ck(parent,text,id){var l=el('label','','ck');var c=inp('checkbox',id);l.appendChild(c);var s=el('span');if(typeof text==='string')s.textContent=text;else s.appendChild(text);l.appendChild(s);parent.appendChild(l);return c}
   function link(t,path){var a=el('a',t);a.href='#';a.onclick=function(e){e.preventDefault();openSite(path)};return a}
-  fm.appendChild(el('p','Pick your dates and send us a request. We will get back to you within 24 hours. Nothing is charged until your reservation is accepted.','note'));
+  fm.appendChild(el('p','Pick your dates and send us a request, and we will get back to you. Nothing is charged until your reservation is accepted.','note'));
   fm.appendChild(el('p','Apartment '+APT+' · '+nice(S0)+' to '+nice(E0)+' · '+nights(S0,E0)+' nights','card'));
   var two=el('div','','two');fm.appendChild(two);
   var gs=L(two,'Guests *',inp('number','rg','2'));gs.min=1;gs.max=maxG;
@@ -173,8 +174,8 @@ function form(){
   var two2=el('div','','two');fm.appendChild(two2);
   var nm=L(two2,'Your name *',inp('text','rn')),em=L(two2,'Email *',inp('email','re'));nm.autocomplete='name';em.autocomplete='email';
   var ph=L(fm,'Phone *',inp('tel','rph'));
-  var paySel=document.createElement('select');[['cash','Zelle or cash'],['bank','Bank transfer (you approve the payments on the secure bank link, and each is taken on its due date)']].forEach(function(x){var o=document.createElement('option');o.value=x[0];o.textContent=x[1];paySel.appendChild(o)});L(fm,'How would you like to pay?',paySel);paySel.onchange=function(){render()};
-  var det=el('details','','cf');det.appendChild(el('summary','How do payments work?'));['The first 30 nights and the cleaning come due when you book, whenever you book.','After that, one payment for each 30-night period of your stay, due 10 days before that period starts. The last one may be shorter than 30 nights, and costs only its nights.','We need the money by the due date. If you pay by bank transfer, start it about a week earlier: a bank payment takes about four business days to arrive.','You will see your own dates and amounts before you accept, and again in your approval email.'].forEach(function(t){det.appendChild(el('p',t))});det.appendChild(el('p','Paying by Zelle? Your bank may limit how much you can send in a day. A payment over that limit may be sent over two days; the due date still applies. Questions? Write to hello@hermitagehousechicago.com.'));fm.appendChild(det);
+  var paySel={value:'cash'};
+  var det=el('details','','cf');det.appendChild(el('summary','How do payments work?'));['Each payment covers up to 30 nights of your stay.','The first payment is due when you book, whenever you book. Each later payment is due 10 days before the nights it covers begin. A stay of one payment is due in full when you book.','We need the money by the due date.','You will see your own dates and amounts before you accept, and again in your approval email.','If a payment is late, you have 2 more days to pay, but only if you have sent us proof that you started the payment. After that, we send you written notice before we cancel your stay.'].forEach(function(t){det.appendChild(el('p',t))});det.appendChild(el('p','Paying by Zelle? Your bank may limit how much you can send in a day. A payment over that limit may be sent over two days; the due date still applies. Questions? Write to hello@hermitagehousechicago.com.'));fm.appendChild(det);
   var ackPetW=el('div');ackPetW.hidden=true;fm.appendChild(ackPetW);var ackPet=ck(ackPetW,'I will pick up after my pet, using the bags provided. *');
   var agT=el('span');agT.appendChild(document.createTextNode('I’ve read and agree to the '));agT.appendChild(link('house rules','/house-rules.html'));agT.appendChild(document.createTextNode(', the '));agT.appendChild(link('cancellation policy','/cancellation.html'));agT.appendChild(document.createTextNode(' and the '));agT.appendChild(link('privacy page','/privacy.html'));agT.appendChild(document.createTextNode('. *'));
   var agree=ck(fm,agT);
@@ -198,14 +199,14 @@ function form(){
     if(!last.ok){var p=el('span',last.message||'We couldn’t price that just now. Try again.','err');qb.appendChild(p);return}
     var has=!!last['with'],free=has&&last['with'].cash===last['without'].cash,pill=has&&!free;gar.hidden=!pill;
     var pickq=pill&&garVal()==='with'?last['with']:last['without'];
-    qb.appendChild(el('small',last.nights+' nights'));
     if(last.caseByCase)qb.appendChild(el('small','Stays that run more than a year, or start more than a year out, are reviewed first. Send your request and we will write back.'));
     qb.appendChild(el('strong',money(pickq.cash)));
-    var l1=el('small','Everything included, and already our long-stay price. Pay by Zelle or bank transfer.');if(pickq.wasCash&&pickq.wasCash>pickq.cash)l1.appendChild(document.createTextNode(' Friends and family price.'));qb.appendChild(l1);
-    qb.appendChild(el('small','The first 30 nights and the cleaning come due when you book, whenever you book. After that, one payment for each 30-night period of your stay, due 10 days before that period starts.'));
-    var sc=pickq.schedule;if(sc&&sc.rows&&sc.rows.length){var box=el('div');box.appendChild(el('small','Your payments'+(paySel.value==='bank'?' by bank transfer':' by Zelle or cash')+', if we confirm today'));
+    var l1=el('small','No hotel tax is added to this total. Pay by Zelle or cash.');if(pickq.wasCash&&pickq.wasCash>pickq.cash)l1.appendChild(document.createTextNode(' Friends and family price.'));qb.appendChild(l1);
+    if(pickq.monthly>0&&last.nights>=30)qb.appendChild(el('small','Average per 30 nights: '+money(pickq.monthly)+' (the total for '+last.nights+' nights, spread over 30).'));
+    qb.appendChild(el('small',(pickq.schedule&&pickq.schedule.rows&&pickq.schedule.rows.length===1)?'The whole stay comes due when you book.':'Each payment shows the nights it covers and the date it is due.'));
+    var sc=pickq.schedule;if(sc&&sc.rows&&sc.rows.length){var box=el('div');box.appendChild(el('small','Your payments, if we confirm today'));
       sc.rows.forEach(function(x){var r=el('p'),d=x.date?new Date(x.date+'T12:00:00'):null;var when=d?'By '+d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'Today';r.appendChild(el('span',when+(x.pct?' ('+x.pct+'%)':x.note?' ('+x.note+')':'')));r.appendChild(el('strong',money(x.amount)));box.appendChild(r)});
-      box.appendChild(el('small',(pill&&garVal()==='with'&&!free?'Cleaning is included':'Cleaning and one garage space are included')+(last.pets?', with $'+last.petExtra+' added for your pet':'')+'.'));qb.appendChild(box)}
+      box.appendChild(el('small',(pill&&garVal()==='with'&&!free?'Cleaning is included':'Cleaning and one garage space are included')+(last.pets?', with '+money(last.petExtra)+' added for your pet':'')+'.'));qb.appendChild(box)}
     if(!has)qb.appendChild(el('small','Street parking is free, and one garage space is included.'))}
   price();
   function bad(t){out.hidden=false;out.className='reqmsg err';out.textContent=t;out.scrollIntoView({block:'center'})}
@@ -221,7 +222,7 @@ function form(){
     send.disabled=true;out.hidden=true;
     acctCall('/api/request',{apt:APT,start:S0,end:E0,code:(code.value||'').toUpperCase(),guests:String(g),pets:pets.checked,petCount:pets.checked?(+pcSel.value||1):0,petList:pets.checked?pl:[],party:pt,parking:garage,name:nm.value,email:em.value,phone:ph.value,pay:paySel.value,message:msg.value,special:sp.value,curate:cur.checked,hopes:hopes.value,acks:{agree:agree.checked,pet:ackPet.checked},likes:likes,website:''}).then(function(d){
       send.disabled=false;
-      if(d.ok){if(!LS.getItem('demo'))vSet({name:nm.value,email:em.value,phone:ph.value});fm.innerHTML='';fm.appendChild(el('h2','Thank you'));fm.appendChild(el('p','We have your request, and we will get back to you within 24 hours.'));if(d.emailed)fm.appendChild(el('p','A confirmation was also sent to your email, and you can make any changes from there.'));
+      if(d.ok){if(!LS.getItem('demo'))vSet({name:nm.value,email:em.value,phone:ph.value});fm.innerHTML='';fm.appendChild(el('h2','Thank you'));fm.appendChild(el('p','We have your request, and we will get back to you.'));if(d.emailed)fm.appendChild(el('p','A confirmation was also sent to your email, and you can make any changes from there.'));
         if(cur.checked&&likes.length)fm.appendChild(el('p','You asked for a more curated stay, so Hannah will put your picks together herself and be in touch.'));
         if(LS.getItem('visitor')!=='1'){fm.appendChild(el('p','Want a night or weekend planned for you? Tell Hannah what you are in the mood for, and she will put it together by hand.'));var a=el('a','ShallWe plan something for you?','btn');a.href='shallwe.html';fm.appendChild(a);}S0=E0=null;return}
       bad(d.message||'That didn’t send. Check the form and try again.')})};

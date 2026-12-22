@@ -29,7 +29,7 @@
   function group(list, a, b, today) {
     var ref = a > today ? a : today;
     if (days(ref, b) <= 14) return null;
-    var live = list.filter(function (p) { return !p.from || last(p) >= today; });
+    var live = list.filter(function (p) { return !p.from || last(p) >= ref; });   // over before arrival (or before today, once staying): never listed
     var sea = live.filter(seasonal).sort(function (x, y) {
       if (!x.from !== !y.from) return x.from ? -1 : 1;   // dated runs first, season-tag-only cards after
       var lx = last(x), ly = last(y); return lx > ly ? -1 : lx < ly ? 1 : (x.from < y.from ? -1 : x.from > y.from ? 1 : 0);

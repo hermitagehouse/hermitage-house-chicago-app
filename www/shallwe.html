@@ -33,6 +33,16 @@ function inSeason(p,now){
   if(!new RegExp('^'+W+'([\\s,/&+-]+(and\\s+)?'+W+')*$').test(t))return true;
   return t.split(/[^a-z]+/).some(function(w){return now[w==='autumn'?'fall':w]});
 }
+// Short closings with set dates, copied from SHORT_CLOSINGS in the website's public/guide.js (Dec 22, 2026). They start and end by themselves.
+// HOW IT REFRESHES: it doesn't on its own. The public list does not carry them, so when that list changes, copy it here and make a new app build.
+var SHORT_CLOSINGS = [
+  { name: 'Bad Butter', from: '2026-12-25', to: '2027-01-01', line: 'Closed for the holidays, Dec 25, 2026 to Jan 1, 2027.' }   // badbutterchicago.com, read Dec 21
+];
+// the line a closed place shows: its own "closed for now" line, or a short closing that covers today
+function shut(p){
+  if(p.temp)return p.temp;
+  var c=SHORT_CLOSINGS.filter(function(x){return x.name===p.name&&x.from<=today&&today<=x.to})[0]; return c?c.line:'';
+}
 // "Thu, Dec 31, 2026", "Jan 6 to Mar 24, 2027" or "Nov 20, 2026 to Jan 31, 2027"
 function dates(p){
   var a=p.from,b=lastDay(p);
@@ -66,7 +76,7 @@ function parseHours(text) {
 }
 // true when the place's own hours say it is open now (Chicago time), false when they say closed, null when unknown
 function isOpen(p){
-  if(p.temp)return false; if(p.exp||p.from)return null;
+  if(shut(p))return false; if(p.exp||p.from)return null;
   var rules=parseHours(p.hours); if(!rules.length)return null;
   var g={}; new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date()).forEach(function(x){g[x.type]=x.value});
   var d=DN[g.weekday.slice(0,3).toLowerCase()],t=(+g.hour)*60+(+g.minute);
@@ -99,7 +109,7 @@ function card(p){
   var sub=[p.type,p.hood,p.price].filter(Boolean).join(' · '); if(sub)c.appendChild(el('p',sub,'note'));
   if(p.from)c.appendChild(line('Date',dates(p)));
   if(p.when)c.appendChild(line('When',p.when));
-  if(p.temp)c.appendChild(el('p',p.temp,'temp'));
+  if(shut(p))c.appendChild(el('p',shut(p),'temp'));
   words(p,c);
   var q=p.address||name+' Chicago',row=el('div','','row');
   var f=el('button',fav[name]?'Saved':'Save','alt'); f.onclick=function(){fav[name]=!fav[name];kvSet('fav',JSON.stringify(fav));f.textContent=fav[name]?'Saved':'Save'}; row.appendChild(f);

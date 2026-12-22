@@ -24,3 +24,5 @@ body.places{padding-top:env(safe-area-inset-top);padding-bottom:calc(76px + env(
 .places #g-list:empty,.places .gmorewrap:has(>button[hidden]){display:none}
 .places #g-blockclub{margin:0}
 @media (max-width:359px){.places .gmood{padding-inline:12px}.places .gmood .t{font-size:17px}}
+/* "Where I am now" is left out of the app (shallwe-app.js), so its location notice is too (Legal, Dec 22, 2026). Both stay on the website. */
+.places .eve-locnote{display:none}

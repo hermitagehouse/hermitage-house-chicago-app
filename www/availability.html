@@ -136,7 +136,7 @@ function breakdown(a,b,q,t,mon){
   document.body.appendChild(o)}
 // "From $X for 32 nights" on each apartment, the same line as the website (the figure from /api/from-prices is the 32-night total)
 var FROM=null;
-function applyFrom(){if(!FROM)return;['1','2'].forEach(function(a){var v=FROM['a'+a],p=document.getElementById('fp'+a);if(p&&v>0&&!p.firstChild){p.innerHTML='From <b></b> for 32 nights, cleaning and garage included.';p.querySelector('b').textContent=usd(v)}})}
+function applyFrom(){if(!FROM)return;['1','2'].forEach(function(a){var v=FROM['a'+a],p=document.getElementById('fp'+a);if(p&&v>0&&!p.firstChild){p.innerHTML='From <b></b> for 32 nights, cleaning and garage included.';p.querySelector('b').textContent='$'+Number(v).toLocaleString('en-US')}})}
 api('/api/from-prices').then(function(r){if(r&&r.ok){FROM=r;applyFrom()}}).catch(function(){});
 
 function money(n){return usd(n)}

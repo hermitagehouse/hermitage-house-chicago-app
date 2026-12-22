@@ -14,8 +14,6 @@ body.sw .card button.rm{display:inline-flex;width:auto;min-height:44px;margin:0 
 var list=document.getElementById('list'),st=document.getElementById('st'),moreB=document.getElementById('more'),fav={},ALL=[],shown=40,cache=null;
 document.getElementById('plan').onclick=function(){openSite('/shallwe-plan.html')};
 var DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-function chicagoNow(){var p=new Date().toLocaleString('en-US',{timeZone:'America/Chicago',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).split(/[, :]+/);return{day:p[0],min:(+p[1]%24)*60+(+p[2])}}
-function mins(h,m,ap){h=+h%12;if(/p/i.test(ap))h+=12;return h*60+(+m||0)}
 // What a guest can still go to, by the same rules as the website's guide page (public/guide.js), always by the Chicago date (Hannah, Dec 22, 2026).
 // The saved copy on the phone goes through the same rules, so an ended event stays hidden with no connection too.
 function chicagoDay(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
@@ -43,14 +41,36 @@ function dates(p){
   return (a.slice(0,4)===b.slice(0,4)?us(a).replace(/, \d{4}$/,''):us(a))+' to '+us(b);
 }
 function line(label,text){var x=el('p','','when');x.appendChild(el('b',label+': '));x.appendChild(document.createTextNode(text));return x}
-// true when the place's own hours say it is open now, false when they say closed, null when unknown
+// Hours, read exactly as the website's guide page reads them (DN, clock and parseHours are copied from public/guide.js; change them together):
+// "Mon-Thu 11am-10pm", "Fri, Sat 6pm-2am", "Daily 9-5". Anything it can't read is ignored.
+var DN = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+function clock(h, m, ap) { h = +h; if (ap) { ap = ap.toLowerCase(); if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0; } return h * 60 + (+m || 0); }
+function parseHours(text) {
+  var rules = [];
+  String(text || '').split('\n').forEach(function (ln) {
+    var m = /^\s*(daily|every day|[a-z]{3}[a-z]*(?:\s*-\s*[a-z]{3}[a-z]*)?(?:\s*,\s*[a-z]{3}[a-z]*(?:\s*-\s*[a-z]{3}[a-z]*)?)*)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*$/i.exec(ln);
+    if (!m) return;
+    var days = {}, ds = m[1].toLowerCase();
+    if (ds === 'daily' || ds === 'every day') { for (var i = 0; i < 7; i++) days[i] = 1; }
+    else ds.split(',').forEach(function (part) {
+      var r = part.trim().split(/\s*-\s*/), a = DN[r[0].slice(0, 3)], b = r[1] ? DN[r[1].slice(0, 3)] : a;
+      if (a === undefined || b === undefined) return;
+      for (var d = a, n = 0; n < 8; n++, d = (d + 1) % 7) { days[d] = 1; if (d === b) break; }
+    });
+    var ap1 = m[4] || (m[7] && clock(m[2], 0, m[7]) < clock(m[5], 0, m[7]) ? m[7] : (m[7] === 'pm' ? 'am' : ''));
+    var o = clock(m[2], m[3], ap1), c = clock(m[5], m[6], m[7]);
+    if (c <= o) c += 1440;
+    rules.push({ days: days, o: o, c: c });
+  });
+  return rules;
+}
+// true when the place's own hours say it is open now (Chicago time), false when they say closed, null when unknown
 function isOpen(p){
   if(p.temp)return false; if(p.exp||p.from)return null;
-  if(!p.hours)return null; var n=chicagoNow(),line=null;
-  p.hours.split('\n').forEach(function(l){if(l.indexOf(n.day)===0)line=l});
-  if(!line)return null; if(/closed/i.test(line))return false;
-  var t=[],re=/(\d{1,2})(?::(\d\d))?\s*(am|pm)/ig,m; while((m=re.exec(line)))t.push(mins(m[1],m[2],m[3]));
-  if(t.length<2)return null; return t[0]<=t[1]?(n.min>=t[0]&&n.min<t[1]):(n.min>=t[0]||n.min<t[1]);
+  var rules=parseHours(p.hours); if(!rules.length)return null;
+  var g={}; new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date()).forEach(function(x){g[x.type]=x.value});
+  var d=DN[g.weekday.slice(0,3).toLowerCase()],t=(+g.hour)*60+(+g.minute);
+  return rules.some(function(r){return(r.days[d]&&t>=r.o&&t<Math.min(r.c,1440))||(r.c>1440&&r.days[(d+6)%7]&&t<r.c-1440)});
 }
 function match(p){
   var q=document.getElementById('q').value.trim().toLowerCase();

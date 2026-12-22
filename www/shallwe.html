@@ -50,6 +50,13 @@ function dates(p){
   if(a===b)return wd(a)+', '+us(a);
   return (a.slice(0,4)===b.slice(0,4)?us(a).replace(/, \d{4}$/,''):us(a))+' to '+us(b);
 }
+// true when the "When" line already gives the first day, the last day and the year, so the date is not said twice (each fact once)
+function whenHasDates(p){
+  var w=String(p.when||''),a=p.from,b=lastDay(p);
+  function md(k){return MO[+k.slice(5,7)-1]+'[a-z]*\\.? '+(+k.slice(8))}
+  function has(x){return new RegExp('\\b'+x+'(?!\\d)').test(w)}
+  return has(a.slice(0,4))&&has(b.slice(0,4))&&has(md(a))&&(has(md(b))||(a.slice(0,7)===b.slice(0,7)&&has(md(a)+' ?(-|\u2013|to|and|through) ?'+(+b.slice(8)))));
+}
 function line(label,text){var x=el('p','','when');x.appendChild(el('b',label+': '));x.appendChild(document.createTextNode(text));return x}
 // Hours, read exactly as the website's guide page reads them (DN, clock and parseHours are copied from public/guide.js; change them together):
 // "Mon-Thu 11am-10pm", "Fri, Sat 6pm-2am", "Daily 9-5". Anything it can't read is ignored.
@@ -107,7 +114,7 @@ var wid=0;
 function card(p){
   var name=p.name,c=el('div','','card'); c.appendChild(el('h3',name));
   var sub=[p.type,p.hood,p.price].filter(Boolean).join(' · '); if(sub)c.appendChild(el('p',sub,'note'));
-  if(p.from)c.appendChild(line('Date',dates(p)));
+  if(p.from&&!whenHasDates(p))c.appendChild(line('Date',dates(p)));
   if(p.when)c.appendChild(line('When',p.when));
   if(shut(p))c.appendChild(el('p',shut(p),'temp'));
   words(p,c);

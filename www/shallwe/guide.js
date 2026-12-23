@@ -254,6 +254,11 @@
   ];
   function shutOn(p, k) { return SHORT_CLOSINGS.some(function (c) { return c.name === p.name && c.from <= k && k <= c.to; }); }
   function markClosings(list) { list.forEach(function (p) { if (!p.temp) SHORT_CLOSINGS.forEach(function (c) { if (c.name === p.name && c.from <= today && today <= c.to) p.temp = c.line; }); }); }
+  // Holiday hours (Hannah, Dec 22, 2026): on these days only, Chicago time, one line at the top of the guide and one by the hours in a place's window,
+  // because most cards hold weekly hours and a holiday can change them. It comes and goes by itself.
+  var HOLIDAY_DAYS = ['2026-12-24', '2026-12-25', '2026-12-31', '2027-01-01'], HOLIDAY_LINE = 'Holiday hours may differ. Check before you go.';
+  function holidayLine() { var h = document.createElement('p'); h.className = 'gholiday'; h.textContent = HOLIDAY_LINE; return h; }
+  function isHoliday() { return HOLIDAY_DAYS.indexOf(today) >= 0; }
   function openNow(p) {
     if (p.temp) return false;   // Dec 11, 2026: a temporarily closed place never shows "Open now" or passes the Open now filter (seen on Del Sur)
     var rules = parseHours(p.hours); if (!rules.length) return null;
@@ -352,7 +357,7 @@
     var c = card(p); c.classList.add('inpop');
     var n = c.querySelector('.gnote'); if (n) { n.classList.add('open'); n.classList.remove('hid'); }
     var m = c.querySelector('.gmore'); if (m) m.remove();
-    var hb = c.querySelector('.ghours'); if (hb) { var hp = document.createElement('p'); hp.className = 'ghours-text'; hp.textContent = p.hours; var hh = document.createElement('p'); hh.className = 'gdetail'; var hbb = document.createElement('b'); hbb.textContent = 'Hours'; hh.appendChild(hbb); hb.remove(); c.appendChild(hh); c.appendChild(hp); if (hours) hp.id = 'gpop-hours'; }   // the hours go under the links in the window (the button lives in the links row since the rows layout)
+    var hb = c.querySelector('.ghours'); if (hb) { var hp = document.createElement('p'); hp.className = 'ghours-text'; hp.textContent = p.hours; var hh = document.createElement('p'); hh.className = 'gdetail'; var hbb = document.createElement('b'); hbb.textContent = 'Hours'; hh.appendChild(hbb); hb.remove(); c.appendChild(hh); if (isHoliday() && !p.temp) c.appendChild(holidayLine()); c.appendChild(hp); if (hours) hp.id = 'gpop-hours'; }   // the hours go under the links in the window (the button lives in the links row since the rows layout)
     b.appendChild(c);
     pop.classList.add('on'); document.body.style.overflow = 'hidden';
     var x = pop.querySelector('.gpop-x'); x.focus();
@@ -515,7 +520,7 @@ function hoodDist(h) { var pt = HOOD[h]; if (!pt) return 999; return milesAway({
     // Nov 28, 2026 (Hannah, 1:23pm: "hide events that will show up again"): an event whose last day has passed is hidden, not shown under "Back next year". Its card is kept; it shows again when its dates are set for the next time.
     markClosings(d.places);
     places = d.places.filter(inSeason).filter(function (p) { return !isPast(p); });
-    $('g-soon').hidden = true; live.hidden = false; $('g-preview').hidden = !d.preview;
+    $('g-soon').hidden = true; live.hidden = false; if (isHoliday() && !live.querySelector('.gholiday')) live.insertBefore(holidayLine(), live.firstChild); $('g-preview').hidden = !d.preview;
     // The three looks of the page: the mood tiles (landing), one mood's places, or the old search and filters (the "Search" line).
     function paint() {
       var m = mode, step = m === 'who' || m === 'cons';

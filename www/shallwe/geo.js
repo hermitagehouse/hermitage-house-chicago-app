@@ -76,7 +76,7 @@ var HOOD = { 'Andersonville': [1550, 5300], 'Andersonville/Uptown border': [1300
   'Magnificent Mile': [-100, 600], 'Loop': [0, 0], 'West Loop': [1000, 50], 'Hyde Park': [-1300, -5400],
   'Edgewater': [1300, 5700], 'South Loop': [0, -1600], 'Museum Campus': [-600, -1300], 'Pilsen': [1800, -1800], 'Irving Park': [4000, 4000], 'Humboldt Park': [3200, 1400],
   'Wrigleyville': [1060, 3600], 'Near West Side': [1400, -200], 'East Garfield Park': [3600, 100], 'Washington Park': [-700, -5600], 'Jackson Park': [-1600, -6000], 'Pullman': [-700, -11200],
-  'Northwest side': [4000, 4300], 'Evanston and suburbs': [800, 9400], 'West Town': [1800, 900], 'Bucktown': [2000, 2000], 'Goose Island': [1000, 1400], 'Rogers Park': [1300, 7000] };   // Oct 19: the areas decided Oct 18
+  'Northwest side': [4000, 4300], 'Evanston and suburbs': [800, 9400], 'West Town': [1800, 900], 'Bucktown': [2000, 2000], 'Goose Island': [1000, 1400], 'Rogers Park': [1300, 7000], 'Bridgeport': [900, -2700] };   // Oct 19: the areas decided Oct 18
 
   // Nov 30, 2026 (Hannah, via ShallWe: "if we're referencing a map, we need to go ahead and just go with that map's figures for measurement"): a card may
   // carry a real latitude and longitude (looked up once by ShallWe, US Census geocoder). They are turned into the same grid units as everything else, at

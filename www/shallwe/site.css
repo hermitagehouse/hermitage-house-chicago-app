@@ -31,9 +31,20 @@ a{color:inherit}
 .mark .ms{font-family:"Allura","Snell Roundhand","Brush Script MT",cursive;font-size:30px;margin-top:-11px;opacity:.9}
 .mark .mc{font-family:var(--body);font-weight:500;font-size:8px;letter-spacing:.42em;text-transform:uppercase;margin-top:-8px;padding-left:.42em}
 .mark img{position:absolute;z-index:-1;left:-10%;top:-4%;width:120%;height:108%;object-fit:fill;max-width:none;opacity:.75}
+/* The top corners (Hannah, Dec 22: "I also don't like how this corner looks"; "Look at the hamburger menu placement as well"; then, on the example: "I dont like that this isn't to the left more. Same with the hambuger menu").
+   The bar runs the whole window: the logo's lettering sits near the left corner and the menu's bars near the right one, 20px in on a phone or tablet (the page's own edge there), growing to 40px on a wide screen. The page under it stays centered.
+   The logo grows with the window (22px lettering on a phone, 30px from 750px up). The home page hides its small logo, so its header keeps its height; the manage page has its own bar. */
+header.wrap.top{--edge:clamp(20px,calc(20px + (100vw - 1160px)*.05),40px);width:100%;max-width:none;padding-inline:var(--edge)}
+.top .menu nav{right:var(--edge)}
+.top:not(.on-home) .mark{font-size:clamp(22px,4vw,30px);padding:.18em 0}
+.top:not(.on-home) .mark .mh{font-size:1em}
+.top:not(.on-home) .mark .ms{font-size:1.364em;margin-top:-.29em}
+.top:not(.on-home) .mark .mc{font-size:max(8px,.34em);margin-top:-.9em}
+.top:not(.on-home) .mark img{left:-13%;width:126%}
 .menu{position:static}
 .menu summary{list-style:none;cursor:pointer;width:44px;height:44px;display:grid;place-content:center;gap:6px;border-radius:3px}
 .menu summary::-webkit-details-marker{display:none}
+.top .menu summary{margin-right:-9px}   /* the bars are 26px in a 44px button: this puts the bars, not the empty 9px beside them, on the bar's right edge */
 .menu summary i{display:block;width:26px;height:2px;background:var(--espresso)}
 .menu summary:focus-visible,.btn:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .menu nav{position:absolute;right:20px;top:64px;z-index:20;background:var(--cream);border:1px solid rgba(58,42,32,.25);border-radius:3px;padding:10px 0;min-width:230px;display:flex;flex-direction:column}
@@ -119,8 +130,8 @@ main{overflow-x:clip}
 .preview figcaption{position:absolute;left:14px;bottom:14px;background:rgba(245,239,227,.92);color:var(--espresso);font-size:14px;font-weight:500;padding:6px 12px;border-radius:3px}
 .apt-title{position:relative;font-family:"Allura","Snell Roundhand","Brush Script MT",cursive;font-weight:400;font-size:clamp(46px,12.5vw,92px);line-height:1;height:2.52em;width:6.5em;max-width:100%;margin:0}
 .apt-title .wash{position:absolute;left:-.29em;top:.1em;width:6.73em;height:2.34em;max-width:none;object-fit:fill}
-.apt-title .scr{position:absolute;left:.19em;top:.885em;z-index:2}
-.apt-title .numeral{position:absolute;left:2.42em;top:.02em;width:3.365em;height:2.346em;overflow:visible;mix-blend-mode:multiply;z-index:1}
+.apt-title .scr{position:absolute;left:0;top:.885em;z-index:2}
+.apt-title .numeral{position:absolute;left:2.23em;top:.02em;width:3.365em;height:2.346em;overflow:visible;mix-blend-mode:multiply;z-index:1}
 .card h3{font-size:26px}
 .apt-head{padding-block:0 14px}
 /* apartment pages: swipeable rooms */
@@ -174,7 +185,7 @@ main{overflow-x:clip}
 .cal-bar button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(58,42,32,.35);background:none;color:var(--espresso);font-size:22px;line-height:1;cursor:pointer}
 .cal-bar button:disabled{opacity:.3;cursor:default}
 .cal-key{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:14px}
-.cal-key i{display:contents;font-style:normal}
+.cal-key i{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font-style:normal}
 .cal-key span{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:10px}
 .k-open{border:1.5px solid rgba(58,42,32,.5)} .k-taken{background:rgba(58,42,32,.3)}
 .cal-months{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 56px}
@@ -197,7 +208,7 @@ main{overflow-x:clip}
 .facts dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 28px;margin-block:0;padding-block:28px}
 .facts dt{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--green)}
 .facts dd{margin:4px 0 0;font-family:var(--display);font-size:22px;line-height:1.2}
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch}
 .panel{padding:32px;border-radius:3px;display:flex;flex-direction:column;gap:16px}
 .pets{--bgc:var(--blush-tint)}
 .rules{--bgc:var(--blue)}
@@ -445,8 +456,8 @@ body>.wrap{width:100%}
 .card-link{cursor:pointer}
 .card-link .rstrip{cursor:pointer}
 /* Menu button stays in reach while scrolling */
-body.menu-float header .menu summary{position:fixed;top:12px;right:var(--mf-right,16px);z-index:60;background:var(--cream);box-shadow:0 2px 10px rgba(58,42,32,.22);border-radius:50%}
-body.menu-float header .menu nav{position:fixed;top:58px;right:var(--mf-right,16px);max-height:calc(100vh - 74px);overflow:auto;z-index:60}
+body.menu-float header .menu summary{position:fixed;margin-right:0;top:12px;right:var(--mf-right,16px);z-index:60;background:var(--cream);box-shadow:0 2px 10px rgba(58,42,32,.22);border-radius:50%}
+body.menu-float header .menu nav{position:fixed;top:58px;right:calc(var(--mf-right,16px) + 9px);max-height:calc(100vh - 74px);overflow:auto;z-index:60}
 @media (prefers-reduced-motion:no-preference){body header .menu summary{transition:box-shadow .2s}}
 
 .reqform .petcount{max-width:200px}
@@ -593,7 +604,6 @@ html.lb-open,html.lb-open body{overflow:hidden}
   /* the price comes right under the dates, before the guests, so it is seen before Send; days stay at least as big as before (QA, Dec 22) */
   #req-form>.rq>#picker~*{order:2}#req-form>.rq>#r-quote{order:1}
   #req-form .cal-months.year{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px}#req-form .cal-months:not(.year){grid-template-columns:minmax(0,1fr)}#req-form .cal-months:not(.year) .cal-grid span:not(.dow){aspect-ratio:auto;height:40px}
-  #req-form .cal-key i{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
   #req-form .partyrow{grid-template-columns:repeat(3,minmax(0,1fr))}#req-form .partyrow input{padding-inline:10px}#req-form .partyrow input::placeholder{font-size:13px}
   #req-thanks:not([hidden]){max-width:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px clamp(40px,4vw,64px);align-items:start;grid-auto-rows:min-content}#req-thanks>*{grid-column:1}#req-thanks>#req-guide{grid-column:2;grid-row:1/span 5}
 }
@@ -684,3 +694,10 @@ html{scrollbar-gutter:stable}
 .where-line{display:flex;gap:8px;align-items:flex-start;font-size:16px;margin:6px 0 4px}
 .where-line .pin{flex:none;width:17px;height:17px;margin-top:3px;color:var(--gold)}
 .intro+.where-line{justify-content:center}
+/* On a computer, or a tablet on its side, the apartment's address, rating, price and buttons sit beside its painted title, over the room's words, instead of leaving half the row blank (QA, Dec 22). Same columns as .stage below. */
+@media (min-width:1024px){
+  .apt-head{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);grid-template-rows:1fr repeat(4,auto) 1fr;column-gap:44px}
+  .apt-head .apt-title{grid-column:1;grid-row:1/-1}
+  .apt-head .where-line{grid-area:2/2}.apt-head .rating{grid-area:3/2}.apt-head .from-price{grid-area:4/2}.apt-head .apt-cta{grid-area:5/2;margin:6px 0 0;display:flex;flex-wrap:wrap;gap:10px}.apt-head .apt-cta .btn+.btn{margin-left:0}
+}
+@media (min-width:1280px){.apt-head{grid-template-columns:minmax(0,8fr) minmax(0,4fr)}}

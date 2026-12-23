@@ -36,11 +36,12 @@ jobs:
         timeout-minutes: 40
         run: tools/ios-launch-test.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/launch"
       - name: Open the compared startup files the same way (does not fail the build)
-        if: ${{ !cancelled() && inputs.compare_with != '' && matrix.mac == 'xcode-27' }}
+        if: ${{ !cancelled() && inputs.compare_with != '' }}
         timeout-minutes: 30
         continue-on-error: true
         env:
           OLD: ${{ inputs.compare_with }}
+          ONLY_NEWEST: true
         run: |
           git fetch -q --depth 1 origin "$OLD"
           git checkout -q FETCH_HEAD -- ios/App/App/Info.plist ios/App/App/AppDelegate.swift ios/App/App.xcodeproj/project.pbxproj

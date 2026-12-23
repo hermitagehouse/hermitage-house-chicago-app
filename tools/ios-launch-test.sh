@@ -5,6 +5,9 @@
 APP="$1"; OUT="$2"; ID=com.hermitagehousechicago.app; mkdir -p "$OUT"; bad=0
 # A simulator command can hang on GitHub's Macs: stop it after the given seconds, so one stuck phone does not hold up the rest
 lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+# GitHub's xcode-27 Macs get stuck opening simulators with their default Xcode; use the 27.2 simulator tools there (the app itself is still built with the default one)
+X="$(ls -d /Applications/Xcode_27.2*.app 2>/dev/null | head -1)"; [ -n "$X" ] && export DEVELOPER_DIR="$X/Contents/Developer"
+echo "simulator tools: ${DEVELOPER_DIR:-default}, $(date -u +%H:%M:%S)"
 lim 120 xcrun simctl list runtimes | tee "$OUT/runtimes.txt"
 lim 60 xcrun simctl runtime list 2>&1 | head -40
 lim 120 xcrun simctl list devices available -j > "$OUT/devices.json"

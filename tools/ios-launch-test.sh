@@ -16,8 +16,13 @@ look() {
     page="${w%%:*}"; inset="${w##*:}"; c="$OUT/../look-$page-$inset"; t="$tag-look-$page-$inset"
     rm -rf "$c"; mkdir -p "$c"; cp -R "$APP" "$c/App.app"
     python3 - "$c/App.app" "$page" "$inset" <<'PY'
-import json, sys
+import glob, json, sys
 app, page, inset = sys.argv[1:]
+# A small label with the numbers the page sees: space kept for the clock, scroll position, seconds since the page loaded
+label = '''<div id="lt-p" style="position:fixed;top:0;height:env(safe-area-inset-top)"></div><script>(function(){var t=Date.now(),d=document.createElement('div');d.style.cssText='position:fixed;left:8px;top:45%;z-index:99999;background:#000;color:#0f0;font:700 15px monospace;padding:6px';document.body.appendChild(d);var first=null;function f(){var v=window.visualViewport||{},q=[document.getElementById('lt-p').offsetHeight,Math.round(scrollY),Math.round(v.offsetTop||0),innerHeight,screen.height].join(' ');if(!first)first=q;d.innerHTML='top scroll vv inner screen<br>first '+first+'<br>now '+q+'<br>'+Math.round((Date.now()-t)/1000)+'s'}f();setInterval(f,1000)})()</script></body>'''
+for f in glob.glob(app + '/public/*.html'):
+    h = open(f).read()
+    if h.count('</body>') == 1: open(f, 'w').write(h.replace('</body>', label))
 f = app + '/capacitor.config.json'; d = json.load(open(f)); d['ios']['contentInset'] = inset; json.dump(d, open(f, 'w'))
 if page != 'signin':
     f = app + '/public/signin.html'; h = open(f).read()
@@ -26,7 +31,7 @@ if page != 'signin':
 PY
     lim 60 xcrun simctl uninstall "$1" "$ID" < /dev/null
     lim 180 xcrun simctl install "$1" "$c/App.app" < /dev/null; lim 120 xcrun simctl launch "$1" "$ID" < /dev/null
-    sleep 25; lim 60 xcrun simctl io "$1" screenshot "$OUT/$t.png" < /dev/null > /dev/null 2>&1; shrink "$t"
+    for n in 25 60; do sleep $((n == 25 ? 25 : 35)); lim 60 xcrun simctl io "$1" screenshot "$OUT/$t-$n.png" < /dev/null > /dev/null 2>&1; shrink "$t-$n"; done
   done
 }
 # GitHub's xcode-27 Macs get stuck opening simulators with their default Xcode; use the 27.2 simulator tools there (the app itself is still built with the default one)

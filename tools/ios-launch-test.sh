@@ -3,6 +3,8 @@
 # Why: Apple rejected 1.5 (build 70) on Dec 22, 2026 because it crashed on opening, and until then the build was only compiled, never opened.
 # Use: tools/ios-launch-test.sh <path to App.app> <folder for pictures and crash reports>
 APP="$1"; OUT="$2"; ID=com.hermitagehousechicago.app; mkdir -p "$OUT"; bad=0
+# A simulator command can hang on GitHub's Macs: stop it after the given seconds, so one stuck phone does not hold up the rest
+lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 xcrun simctl list runtimes | tee "$OUT/runtimes.txt"
 xcrun simctl list devices available -j > "$OUT/devices.json"
 python3 - "$OUT/devices.json" > "$OUT/picks.txt" <<'PY'
@@ -20,16 +22,16 @@ PY
 [ -s "$OUT/picks.txt" ] || { echo "::error::No simulator found"; exit 1; }
 while IFS='|' read -r ver name id; do
   tag="$(echo "$ver $name" | tr -cs 'A-Za-z0-9.\n' '-')"
-  echo "== iOS $ver, $name"
-  xcrun simctl bootstatus "$id" -b < /dev/null > /dev/null
-  xcrun simctl install "$id" "$APP" < /dev/null
-  xcrun simctl launch --stdout="$OUT/$tag.out.txt" --stderr="$OUT/$tag.err.txt" "$id" "$ID" < /dev/null
+  echo "== iOS $ver, $name, $(date -u +%H:%M:%S)"
+  if ! lim 420 xcrun simctl bootstatus "$id" -b < /dev/null > /dev/null; then echo "::error::NOT TESTED on iOS $ver, $name: the simulator did not start in 7 minutes"; bad=1; lim 30 xcrun simctl shutdown "$id" < /dev/null; continue; fi
+  lim 180 xcrun simctl install "$id" "$APP" < /dev/null || echo "::warning::the install command failed or was stopped"
+  lim 120 xcrun simctl launch --stdout="$OUT/$tag.out.txt" --stderr="$OUT/$tag.err.txt" "$id" "$ID" < /dev/null || echo "::warning::the launch command failed or was stopped, so a miss below may not be a crash"
   sleep 25
-  xcrun simctl io "$id" screenshot "$OUT/$tag.png" < /dev/null > /dev/null 2>&1
-  if xcrun simctl spawn "$id" launchctl list < /dev/null | grep -q "$ID"; then echo "still open after 25 seconds: PASS"
+  lim 60 xcrun simctl io "$id" screenshot "$OUT/$tag.png" < /dev/null > /dev/null 2>&1
+  if lim 60 xcrun simctl spawn "$id" launchctl list < /dev/null | grep -q "$ID"; then echo "still open after 25 seconds: PASS"
   else echo "::error::The app closed by itself on iOS $ver, $name"; bad=1; fi
   grep -hiE "UIScene|assert|terminating|fatal" "$OUT/$tag.err.txt" "$OUT/$tag.out.txt" | head -5
-  xcrun simctl shutdown "$id" < /dev/null
+  lim 60 xcrun simctl shutdown "$id" < /dev/null
 done < "$OUT/picks.txt"
 for f in ~/Library/Logs/DiagnosticReports/App-*.ips; do
   [ -f "$f" ] || continue; cp "$f" "$OUT/"; echo "-- crash report $(basename "$f")"; grep -A6 -E '"termination"|"exception"|"asi"|"lastExceptionBacktrace"' "$f" | cut -c1-600 | head -30

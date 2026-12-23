@@ -11,6 +11,7 @@ jobs:
       matrix:
         mac: [xcode-27, macos-26]
     runs-on: ${{ matrix.mac }}
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

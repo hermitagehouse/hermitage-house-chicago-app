@@ -33,6 +33,8 @@ while IFS='|' read -r ver name id; do
   lim 120 xcrun simctl launch --stdout="$OUT/$tag.out.txt" --stderr="$OUT/$tag.err.txt" "$id" "$ID" < /dev/null || echo "::warning::the launch command failed or was stopped, so a miss below may not be a crash"
   sleep 25
   lim 60 xcrun simctl io "$id" screenshot "$OUT/$tag.png" < /dev/null > /dev/null 2>&1
+  # A small copy goes in the log too, so the screen can be looked at without downloading the pictures
+  sips -Z 700 -s format jpeg -s formatOptions 45 "$OUT/$tag.png" --out "$OUT/$tag.jpg" > /dev/null 2>&1 && { echo "PICTURE $tag"; base64 -b 3000 -i "$OUT/$tag.jpg"; echo "PICTURE END"; }
   if lim 60 xcrun simctl spawn "$id" launchctl list < /dev/null | grep -q "$ID"; then echo "still open after 25 seconds: PASS"
   else echo "::error::The app closed by itself on iOS $ver, $name"; bad=1; fi
   grep -hiE "UIScene|assert|terminating|fatal" "$OUT/$tag.err.txt" "$OUT/$tag.out.txt" | head -5

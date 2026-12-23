@@ -46,17 +46,20 @@ details.cf{margin:8px 0}details.cf summary{cursor:pointer;font-weight:600}
 </main><script src="app.js"></script>
 <script>
 function CH(d){return d.toLocaleDateString('en-CA',{timeZone:'America/Chicago'})}
-var APT='1',TAKEN={},GUEST={},MIN=32,S0=null,E0=null,TODAY=CH(new Date()),BASE=new Date(TODAY+'T12:00:00'),FAR=sh(TODAY,365);
+var APT='1',TAKEN={},GUEST={},ARRIVE={},MIN=32,S0=null,E0=null,TODAY=CH(new Date()),BASE=new Date(TODAY+'T12:00:00'),FAR=sh(TODAY,365);
 function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function sh(s,n){var d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)}
 function nights(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5)}
 function nice(s){var p=s.split('-');return MO[+p[1]-1]+' '+(+p[2])+', '+p[0]}
 var calBox=document.getElementById('cal'),bar=document.getElementById('bar'),selT=document.getElementById('sel'),farN=document.getElementById('far');
 function crosses(a,b){for(var d=a;d<b;d=sh(d,1))if(TAKEN[d])return true;return false}
+// Dec 23, 2026, as on the website: once a first night is picked, a closed cleaning day can still be the checkout day when every night before it is open and no guest arrives that day.
+function outDay(k){return !!S0&&!E0&&k>S0&&!!TAKEN[k]&&!GUEST[k]&&!ARRIVE[k]&&!crosses(S0,k)}
 function cls(k){
   var c=k<TODAY?'past':(TAKEN[k]?'taken':'open');
   var turn=c==='open'&&(GUEST[sh(k,-1)]?'after':(GUEST[sh(k,1)]?'before':''));
   if(turn&&!(S0&&!E0&&k>S0&&turn==='before'))c='taken';
+  if(c==='taken'&&outDay(k))c='open';
   return c}
 var SHOWN=6;
 function draw(){
@@ -93,7 +96,7 @@ function load(){
   calBox.innerHTML='<p>One moment.</p>';
   api('/api/availability?apt='+APT).then(function(d){
     if(!d||d.ok===false||!d.taken){calBox.innerHTML='';calBox.appendChild(el('p','The calendar isn’t loading right now. Write to us at hello@hermitagehousechicago.com and we’ll tell you which dates are open.','err'));return}
-    TAKEN={};GUEST={};d.taken.forEach(function(k){TAKEN[k]=1});(d.guest||d.taken).forEach(function(k){GUEST[k]=1});draw()});
+    TAKEN={};GUEST={};ARRIVE={};d.taken.forEach(function(k){TAKEN[k]=1});(d.guest||d.taken).forEach(function(k){GUEST[k]=1});(d.arrive||d.taken).forEach(function(k){ARRIVE[k]=1});draw()});
 }
 api('/api/rules').then(function(r){if(r&&r.minNights){MIN=+r.minNights;document.getElementById('help').textContent=document.getElementById('help').textContent.replace('32 nights',MIN+' nights')}});
 ['1','2'].forEach(function(a){document.getElementById('a'+a).onclick=function(){APT=a;S0=E0=null;bar.hidden=true;farN.hidden=true;document.getElementById('a1').className='alt'+(a==='1'?' on':'');document.getElementById('a2').className='alt'+(a==='2'?' on':'');load()}});

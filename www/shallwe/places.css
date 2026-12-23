@@ -24,10 +24,10 @@ body.places .brushed path{stroke:var(--pblue)}
 .places .gpick{background:var(--pnote);color:var(--pink)}
 .places .gpick.clear{background:none}
 .places .gselects select,.places .gselects input{background:#fff;border:1px solid var(--pline);color:var(--pink)}
-/* Five boxes, no gap beside them: one row from 1024 wide, each as wide as its longest choice needs; below that the phone's two across, Sort on its own full row (Dec 22, 2026) */
+/* Six boxes, no gap beside them (Dec 23, 2026): Search first. Three across from 821 wide; on a phone, Search and Sort on their own full rows and the other four two by two */
 .places .gselects select,.places .gselects input{box-sizing:border-box;height:46px}
-@media (min-width:1024px){.places .gselects{grid-template-columns:minmax(0,16fr) minmax(0,19fr) minmax(0,21fr) minmax(0,24fr) minmax(0,14fr)}}
-@media (min-width:821px) and (max-width:1023px){.places .gselects{grid-template-columns:repeat(2,minmax(0,1fr))}.places .gselects label:has(#g-q){order:3}.places .gselects label:has(#g-sort){order:4;grid-column:1/-1}}
+@media (min-width:821px){.places .gselects{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:820px){.places .gselects label:has(#g-q){order:0;grid-column:1/-1}.places .gselects label:has(#g-sort){order:4;grid-column:1/-1}}
 .places .gcard{background:#fff;border:1px solid var(--pline);border-top:4px solid var(--pblue);border-radius:3px}
 .places .glist .gcard:nth-child(even){border-top-color:var(--pred)}
 .places .gcard h3{color:var(--pink)}

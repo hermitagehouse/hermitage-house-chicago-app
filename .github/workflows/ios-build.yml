@@ -18,4 +18,12 @@ jobs:
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App \
             -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO build
+      - name: Open the app on an iPhone and an iPad, newest and oldest iOS here; it must stay open
+        run: tools/ios-launch-test.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/launch"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: launch-test
+          path: ${{ runner.temp }}/launch

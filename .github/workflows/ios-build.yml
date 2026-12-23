@@ -5,6 +5,9 @@ on:
       compare_with:
         description: 'Optional: a commit (all 40 characters) whose iPhone startup files are opened on the same Mac, to compare'
         default: ''
+      look:
+        description: 'Optional: screens to picture with the sample stay, as page:contentInset, such as index:never shallwe:never'
+        default: ''
   push:
     branches: [main]
 jobs:
@@ -17,7 +20,8 @@ jobs:
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 75
     env:
-      ONLY_NEWEST: ${{ matrix.mac == 'xcode-27' }}
+      ONLY_NEWEST: ${{ matrix.mac == 'xcode-27' || inputs.look != '' }}
+      LOOK: ${{ inputs.look }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,6 +46,7 @@ jobs:
         env:
           OLD: ${{ inputs.compare_with }}
           ONLY_NEWEST: true
+          LOOK: ''
         run: |
           git fetch -q --depth 1 origin "$OLD"
           git checkout -q FETCH_HEAD -- ios/App/App/Info.plist ios/App/App/AppDelegate.swift ios/App/App.xcodeproj/project.pbxproj

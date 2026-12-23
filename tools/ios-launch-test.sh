@@ -5,6 +5,30 @@
 APP="$1"; OUT="$2"; ID=com.hermitagehousechicago.app; mkdir -p "$OUT"; bad=0
 # A simulator command can hang on GitHub's Macs: stop it after the given seconds, so one stuck phone does not hold up the rest
 lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+# A small copy of a picture goes in the log, so the screen can be looked at without downloading anything
+shrink() {
+  sips -Z 700 -s format jpeg -s formatOptions 45 "$OUT/$1.png" --out "$OUT/$1.jpg" > /dev/null 2>&1
+  [ -s "$OUT/$1.jpg" ] && { echo "PICTURE $1"; base64 -b 3000 -i "$OUT/$1.jpg"; echo "PICTURE END"; }
+}
+# LOOK="index:never shallwe:never" also opens those screens with the sample stay, in a copy of the app with that contentInset setting. Pictures only, no pass or fail.
+look() {
+  for w in $LOOK; do
+    page="${w%%:*}"; inset="${w##*:}"; c="$OUT/../look-$page-$inset"; t="$tag-look-$page-$inset"
+    rm -rf "$c"; mkdir -p "$c"; cp -R "$APP" "$c/App.app"
+    python3 - "$c/App.app" "$page" "$inset" <<'PY'
+import json, sys
+app, page, inset = sys.argv[1:]
+f = app + '/capacitor.config.json'; d = json.load(open(f)); d['ios']['contentInset'] = inset; json.dump(d, open(f, 'w'))
+if page != 'signin':
+    f = app + '/public/signin.html'; h = open(f).read()
+    js = "<script>localStorage.setItem('demo','1');kvSet('stay',JSON.stringify({id:'demo',t:'demo'})).then(function(){location.replace('%s.html')})</script></body>" % page
+    assert h.count('</body>') == 1; open(f, 'w').write(h.replace('</body>', js))
+PY
+    lim 60 xcrun simctl uninstall "$1" "$ID" < /dev/null
+    lim 180 xcrun simctl install "$1" "$c/App.app" < /dev/null; lim 120 xcrun simctl launch "$1" "$ID" < /dev/null
+    sleep 25; lim 60 xcrun simctl io "$1" screenshot "$OUT/$t.png" < /dev/null > /dev/null 2>&1; shrink "$t"
+  done
+}
 # GitHub's xcode-27 Macs get stuck opening simulators with their default Xcode; use the 27.2 simulator tools there (the app itself is still built with the default one)
 X="$(ls -d /Applications/Xcode_27.2*.app 2>/dev/null | head -1)"; [ -n "$X" ] && export DEVELOPER_DIR="$X/Contents/Developer"
 echo "simulator tools: ${DEVELOPER_DIR:-default}, $(date -u +%H:%M:%S)"
@@ -33,12 +57,12 @@ while IFS='|' read -r ver name id; do
   lim 120 xcrun simctl launch --stdout="$OUT/$tag.out.txt" --stderr="$OUT/$tag.err.txt" "$id" "$ID" < /dev/null || echo "::warning::the launch command failed or was stopped, so a miss below may not be a crash"
   sleep 25
   lim 60 xcrun simctl io "$id" screenshot "$OUT/$tag.png" < /dev/null > /dev/null 2>&1
-  # A small copy goes in the log too, so the screen can be looked at without downloading the pictures
-  sips -Z 700 -s format jpeg -s formatOptions 45 "$OUT/$tag.png" --out "$OUT/$tag.jpg" > /dev/null 2>&1; [ -s "$OUT/$tag.jpg" ] && { echo "PICTURE $tag"; base64 -b 3000 -i "$OUT/$tag.jpg"; echo "PICTURE END"; }
+  shrink "$tag"
   [ -s "$OUT/$tag.jpg" ] || echo "::warning::no picture was taken"
   if lim 60 xcrun simctl spawn "$id" launchctl list < /dev/null | grep -q "$ID"; then echo "still open after 25 seconds: PASS"
   else echo "::error::The app closed by itself on iOS $ver, $name"; bad=1; fi
   grep -hiE "UIScene|assert|terminating|fatal" "$OUT/$tag.err.txt" "$OUT/$tag.out.txt" | head -5
+  [ -n "$LOOK" ] && look "$id"
   lim 60 xcrun simctl shutdown "$id" < /dev/null
 done < "$OUT/picks.txt"
 for f in ~/Library/Logs/DiagnosticReports/App-*.ips; do

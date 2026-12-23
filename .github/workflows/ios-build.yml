@@ -1,6 +1,10 @@
 name: iPhone build (no signing, simulator)
 on:
   workflow_dispatch:
+    inputs:
+      compare_with:
+        description: 'Optional: a commit whose iPhone startup files are opened on the same Mac, to compare'
+        default: ''
   push:
     branches: [main]
 jobs:
@@ -27,7 +31,23 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO build
       - name: Open the app on an iPhone and an iPad, newest and oldest iOS here; it must stay open
+        timeout-minutes: 25
         run: tools/ios-launch-test.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/launch"
+      - name: Open the compared startup files the same way (does not fail the build)
+        if: ${{ !cancelled() && inputs.compare_with != '' }}
+        timeout-minutes: 20
+        continue-on-error: true
+        env:
+          OLD: ${{ inputs.compare_with }}
+        run: |
+          git fetch -q --depth 1 origin "$OLD"
+          git checkout -q FETCH_HEAD -- ios/App/App/Info.plist ios/App/App/AppDelegate.swift ios/App/App.xcodeproj/project.pbxproj
+          xcodebuild -quiet -workspace ios/App/App.xcworkspace -scheme App \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd-old" \
+            CODE_SIGNING_ALLOWED=NO build
+          tools/ios-launch-test.sh "$RUNNER_TEMP/dd-old/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/launch/compared"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

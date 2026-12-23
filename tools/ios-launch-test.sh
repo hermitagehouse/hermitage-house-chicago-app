@@ -5,8 +5,9 @@
 APP="$1"; OUT="$2"; ID=com.hermitagehousechicago.app; mkdir -p "$OUT"; bad=0
 # A simulator command can hang on GitHub's Macs: stop it after the given seconds, so one stuck phone does not hold up the rest
 lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-xcrun simctl list runtimes | tee "$OUT/runtimes.txt"
-xcrun simctl list devices available -j > "$OUT/devices.json"
+lim 120 xcrun simctl list runtimes | tee "$OUT/runtimes.txt"
+lim 60 xcrun simctl runtime list 2>&1 | head -40
+lim 120 xcrun simctl list devices available -j > "$OUT/devices.json"
 python3 - "$OUT/devices.json" > "$OUT/picks.txt" <<'PY'
 import json, re, sys
 d = json.load(open(sys.argv[1]))['devices']; rt = []
@@ -23,7 +24,7 @@ PY
 while IFS='|' read -r ver name id; do
   tag="$(echo "$ver $name" | tr -cs 'A-Za-z0-9.\n' '-')"
   echo "== iOS $ver, $name, $(date -u +%H:%M:%S)"
-  if ! lim 420 xcrun simctl bootstatus "$id" -b < /dev/null > /dev/null; then echo "::error::NOT TESTED on iOS $ver, $name: the simulator did not start in 7 minutes"; bad=1; lim 30 xcrun simctl shutdown "$id" < /dev/null; continue; fi
+  if ! lim 240 xcrun simctl bootstatus "$id" -b < /dev/null > /dev/null && { echo "did not start, trying once more"; lim 60 xcrun simctl shutdown "$id" < /dev/null; ! lim 240 xcrun simctl bootstatus "$id" -b < /dev/null > /dev/null; }; then echo "::error::NOT TESTED on iOS $ver, $name: the simulator did not start in two tries"; bad=1; lim 30 xcrun simctl shutdown "$id" < /dev/null; continue; fi
   lim 180 xcrun simctl install "$id" "$APP" < /dev/null || echo "::warning::the install command failed or was stopped"
   lim 120 xcrun simctl launch --stdout="$OUT/$tag.out.txt" --stderr="$OUT/$tag.err.txt" "$id" "$ID" < /dev/null || echo "::warning::the launch command failed or was stopped, so a miss below may not be a crash"
   sleep 25

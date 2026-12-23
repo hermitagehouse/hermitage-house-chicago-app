@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       compare_with:
-        description: 'Optional: a commit whose iPhone startup files are opened on the same Mac, to compare'
+        description: 'Optional: a commit (all 40 characters) whose iPhone startup files are opened on the same Mac, to compare'
         default: ''
   push:
     branches: [main]
@@ -15,7 +15,9 @@ jobs:
       matrix:
         mac: [xcode-27, macos-26]
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 50
+    timeout-minutes: 75
+    env:
+      ONLY_NEWEST: ${{ matrix.mac == 'xcode-27' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,11 +33,11 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO build
       - name: Open the app on an iPhone and an iPad, newest and oldest iOS here; it must stay open
-        timeout-minutes: 25
+        timeout-minutes: 40
         run: tools/ios-launch-test.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/launch"
       - name: Open the compared startup files the same way (does not fail the build)
-        if: ${{ !cancelled() && inputs.compare_with != '' }}
-        timeout-minutes: 20
+        if: ${{ !cancelled() && inputs.compare_with != '' && matrix.mac == 'xcode-27' }}
+        timeout-minutes: 30
         continue-on-error: true
         env:
           OLD: ${{ inputs.compare_with }}

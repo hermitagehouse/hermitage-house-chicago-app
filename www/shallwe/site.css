@@ -182,8 +182,8 @@ main{overflow-x:clip}
 .t-outside{--bg:#DCE7EE;--st:#5F8148;--so:.8;--st2:#DDA83C;--ln:#2E4A2C}   /* sky, leaf green, fall gold */
 
 .cal-bar{display:flex;align-items:center;gap:10px}
-.cal-bar button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(58,42,32,.35);background:none;color:var(--espresso);font-size:22px;line-height:1;cursor:pointer}
-.cal-bar button:disabled{opacity:.3;cursor:default}
+.cal-bar>button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(58,42,32,.35);background:none;color:var(--espresso);font-size:22px;line-height:1;cursor:pointer}
+.cal-bar>button:disabled{opacity:.3;cursor:default}
 .cal-key{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:14px}
 .cal-key i{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font-style:normal}
 .cal-key span{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:10px}
@@ -701,3 +701,23 @@ html{scrollbar-gutter:stable}
   .apt-head .where-line{grid-area:2/2}.apt-head .rating{grid-area:3/2}.apt-head .from-price{grid-area:4/2}.apt-head .apt-cta{grid-area:5/2;margin:6px 0 0;display:flex;flex-wrap:wrap;gap:10px}.apt-head .apt-cta .btn+.btn{margin-left:0}
 }
 @media (min-width:1280px){.apt-head{grid-template-columns:minmax(0,8fr) minmax(0,4fr)}}
+
+/* half days (Dec 23, 2026): the shaded half is the part of the day that is not open. in = check-in only, out = check-out only */
+.cal .cal-grid .half-in,.picker .cal-grid .half-in,.cal-key .k-half-in{background-image:linear-gradient(135deg,rgba(58,42,32,.2) 50%,transparent 50%)}
+.cal .cal-grid .half-out,.picker .cal-grid .half-out,.cal-key .k-half-out{background-image:linear-gradient(135deg,transparent 50%,rgba(58,42,32,.2) 50%)}
+.cal-grid .taken.half-out{background-color:transparent;border:1px solid rgba(58,42,32,.22);color:var(--espresso);text-decoration:none}
+.picker .cal-grid .taken.half-out{background-color:#fff}
+.cal-key .k-half-in,.cal-key .k-half-out{width:14px;height:14px;border-radius:2px;border:1px solid rgba(58,42,32,.35)}
+/* the calendar's top row: arrows, key and the Month switch. On a phone the switch sits between the arrows and the key lines up under it in two even columns (QA, Dec 23, 2026). */
+.cal-bar:has(.cal-view){display:grid;grid-template:"p k n" 44px "v v v" auto/44px minmax(0,1fr) 44px;gap:10px}
+.cal-bar:has(.cal-view) .cal-prev{grid-area:p}.cal-bar:has(.cal-view) .cal-next{grid-area:n}.cal-bar:has(.cal-view) .cal-key{grid-area:k}.cal-bar .cal-view{grid-area:v;margin:0}
+@media (max-width:560px){
+  .cal-bar:has(.cal-view){grid-template:"p v n" 44px "k k k" auto/44px minmax(0,1fr) 44px;gap:10px 8px}
+  .cal-bar .cal-view{justify-self:center}.cal-bar .cal-view button{padding:6px clamp(6px,3.4vw,16px)}
+  .cal-bar:has(.cal-view) .cal-key{display:grid;grid-template-columns:max-content max-content;justify-content:start;gap:4px 24px;margin:0}
+  .cal-bar:has(.cal-view) .cal-key span{margin:0 2px}.cal-bar:has(.cal-view) .cal-key [class*=k-half]{margin:0}.cal-bar:has(.cal-view) .cal-key i{gap:9px}
+}
+/* a picked check-out day is never crossed out */
+.cal .cal-grid .out,.picker .cal-grid .out{text-decoration:none}
+.cal-view button{white-space:nowrap}
+@media (max-width:374px){.cal-bar .cal-view button{font-size:13px;padding:6px 4px}.cal-bar:has(.cal-view) .cal-key{font-size:13px;gap:4px 10px}.cal-bar:has(.cal-view) .cal-key i{gap:6px}}

@@ -5,7 +5,7 @@
 .cal i{font-style:normal;font-size:11px;color:var(--soft);padding:2px 0}
 .cal button{height:40px;border-radius:8px;border:0;padding:0;background:#fff;color:var(--ink);font:500 14px var(--body);box-shadow:none}
 .cal button.tk{background:transparent;color:#b9ada0;text-decoration:line-through}.cal button.ps{background:transparent;color:#d0c6ba}
-.cal button.far{background-color:#f0e9dc}.cal button.hi,.key .hi:before{background-image:linear-gradient(135deg,rgba(58,42,32,.2) 50%,transparent 50%)}.cal button.ho,.key .ho:before{background-image:linear-gradient(135deg,transparent 50%,rgba(58,42,32,.2) 50%)}.cal button.tk.ho{background-color:#fff;color:var(--ink);text-decoration:none}.cal button.sel,.cal button.out{background:var(--green);color:#fff}.cal button.rng{background:#dfe6d3}
+.cal button.far{background-color:#f0e9dc}.cal button.hi,.key .hi:before{background-image:linear-gradient(135deg,rgba(58,42,32,.2) 50%,transparent 50%)}.cal button.ho,.key .ho:before{background-image:linear-gradient(135deg,transparent 50%,rgba(58,42,32,.2) 50%)}.cal button.nocin{background:transparent;color:#b9ada0}.cal button.tk.ho{background-color:#fff;color:var(--ink);text-decoration:none}.cal button.sel,.cal button.out{background:var(--green);color:#fff}.cal button.rng{background:#dfe6d3}
 .key{font-size:12px;color:var(--soft);display:flex;gap:12px;flex-wrap:wrap;margin:4px 0 8px}.key span:before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:#fff;border:1px solid #d6cdbf}.key .t:before{background:transparent;border-color:#b9ada0}.key .y:before{background:var(--green);border-color:var(--green)}.key .f:before{background:#f0e9dc}
 .bar{position:sticky;bottom:78px;background:var(--cream,#F5EFE3);padding:10px 0;z-index:5}
 #fm label.ck{display:flex;gap:10px;align-items:flex-start;margin:10px 0}#fm label.ck input{width:auto;margin-top:4px}
@@ -78,12 +78,17 @@ function draw(){
       var c=cls(key),open=c==='open';
       if(c==='past')b.className='ps';else if(c==='taken')b.className='tk';else if(key>=FAR)b.className='far';
       if(open&&S0&&key===S0)b.className='sel';else if(E0&&key===E0&&c!=='past')b.className='out';else if(open&&S0&&E0&&key>S0&&key<E0)b.className='rng';
+      if(noCheckIn(key)&&/^(|far)$/.test(b.className))b.className='nocin';
       var half=/^(|far|tk)$/.test(b.className)?halfDay(key):'';if(half){b.className+=half==='in'?' hi':' ho';b.setAttribute('aria-label',NM[m.getMonth()]+' '+day+', check-'+half+' only')}
       b.onclick=function(){if(open||(E0&&key===E0))pick(key)};g.appendChild(b)})(dd)}
     mo.appendChild(g);calBox.appendChild(mo)}
   if(SHOWN<24){var more=el('button','Show 6 more months','alt');more.type='button';more.style.marginTop='14px';more.onclick=function(){var y=document.documentElement.scrollTop||document.body.scrollTop;SHOWN=Math.min(24,SHOWN+6);draw();window.scrollTo(0,y)};calBox.appendChild(more)}
 }
+// The website takes no new request with a check-in on or after CUT; the day and the words come from the site. Such a day can still be a checkout.
+var CUT='',CUTWORDS='';
+function noCheckIn(k){return !!CUT&&k>=CUT&&!(S0&&!E0&&k>S0)}
 function pick(k){
+  if(noCheckIn(k)){S0=E0=null;return upd(CUTWORDS||'Choose an earlier check-in.')}
   if(!S0||E0||k<=S0){S0=k;E0=null;return upd()}
   if(crosses(S0,k)){S0=k;E0=null;return upd('Some of those nights are unavailable. Pick a first night again, or choose a checkout day before the next taken night.')}
   if(nights(S0,k)<MIN){return upd('Our minimum stay is '+MIN+' nights. Pick a checkout day on or after '+nice(sh(S0,MIN))+'.')}
@@ -102,7 +107,7 @@ function load(){
     if(!d||d.ok===false||!d.taken){calBox.innerHTML='';calBox.appendChild(el('p','The calendar isn’t loading right now. Write to us at hello@hermitagehousechicago.com and we’ll tell you which dates are open.','err'));return}
     TAKEN={};GUEST={};ARRIVE={};d.taken.forEach(function(k){TAKEN[k]=1});(d.guest||d.taken).forEach(function(k){GUEST[k]=1});(d.arrive||d.taken).forEach(function(k){ARRIVE[k]=1});draw()});
 }
-api('/api/rules').then(function(r){if(r&&r.minNights){MIN=+r.minNights;document.getElementById('help').textContent=document.getElementById('help').textContent.replace('32 nights',MIN+' nights')}});
+api('/api/rules').then(function(r){if(r&&r.minNights){MIN=+r.minNights;document.getElementById('help').textContent=document.getElementById('help').textContent.replace('32 nights',MIN+' nights')}if(r&&r.noCheckInFrom){CUT=r.noCheckInFrom;CUTWORDS=r.noCheckInWords||'';if(calBox.querySelector('.cal'))draw()}});
 ['1','2'].forEach(function(a){document.getElementById('a'+a).onclick=function(){APT=a;S0=E0=null;bar.hidden=true;farN.hidden=true;document.getElementById('a1').className='alt'+(a==='1'?' on':'');document.getElementById('a2').className='alt'+(a==='2'?' on':'');load()}});
 document.getElementById('go').onclick=function(){form()};
 document.getElementById('back').onclick=function(e){e.preventDefault();v2.hidden=true;v1.hidden=false;window.scrollTo(0,0)};

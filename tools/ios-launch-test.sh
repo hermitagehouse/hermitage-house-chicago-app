@@ -19,7 +19,7 @@ look() {
 import glob, json, sys
 app, page, inset = sys.argv[1:]
 # A small label with the numbers the page sees: space kept for the clock, scroll position, seconds since the page loaded
-label = '''<div id="lt-p" style="position:fixed;top:0;height:env(safe-area-inset-top)"></div><script>(function(){var t=Date.now(),d=document.createElement('div');d.style.cssText='position:fixed;left:8px;top:45%;z-index:99999;background:#000;color:#0f0;font:700 15px monospace;padding:6px';document.body.appendChild(d);var first=null;function f(){var v=window.visualViewport||{},q=[document.getElementById('lt-p').offsetHeight,Math.round(scrollY),Math.round(v.offsetTop||0),innerHeight,screen.height].join(' ');if(!first)first=q;d.innerHTML='top scroll vv inner screen<br>first '+first+'<br>now '+q+'<br>'+Math.round((Date.now()-t)/1000)+'s'}f();setInterval(f,1000)})()</script></body>'''
+label = '''<div id="lt-p" style="position:fixed;top:0;height:env(safe-area-inset-top)"></div><script>(function(){var t=Date.now(),d=document.createElement('div');d.style.cssText='position:fixed;left:8px;top:45%;z-index:99999;background:#000;color:#0f0;font:700 15px monospace;padding:6px';document.body.appendChild(d);var first=null;function f(){var v=window.visualViewport||{},q=[document.getElementById('lt-p').offsetHeight,Math.round(scrollY),Math.round(v.offsetTop||0),innerHeight,screen.height].join(' ');if(!first)first=q;d.innerHTML='top scroll vv inner screen<br>kept '+getComputedStyle(document.body).paddingTop+' '+(document.documentElement.style.cssText||'')+'<br>first '+first+'<br>now '+q+'<br>'+Math.round((Date.now()-t)/1000)+'s'}f();setInterval(f,1000)})()</script></body>'''
 for f in glob.glob(app + '/public/*.html'):
     h = open(f).read()
     if h.count('</body>') == 1: open(f, 'w').write(h.replace('</body>', label))
@@ -58,8 +58,14 @@ while IFS='|' read -r ver name id; do
   tag="$(echo "$ver $name" | tr -cs 'A-Za-z0-9.\n' '-')"
   echo "== iOS $ver, $name, $(date -u +%H:%M:%S)"
   if ! lim 420 xcrun simctl bootstatus "$id" -b < /dev/null > /dev/null && { echo "did not start, trying once more"; lim 60 xcrun simctl shutdown "$id" < /dev/null; ! lim 420 xcrun simctl bootstatus "$id" -b < /dev/null > /dev/null; }; then echo "::error::NOT TESTED on iOS $ver, $name: the simulator did not start in two tries"; bad=1; lim 30 xcrun simctl shutdown "$id" < /dev/null; continue; fi
-  lim 180 xcrun simctl install "$id" "$APP" < /dev/null || echo "::warning::the install command failed or was stopped"
-  lim 120 xcrun simctl launch --stdout="$OUT/$tag.out.txt" --stderr="$OUT/$tag.err.txt" "$id" "$ID" < /dev/null || echo "::warning::the launch command failed or was stopped, so a miss below may not be a crash"
+  # A slow Mac can miss the first try. If the launch never went through, say so: that is not a crash
+  up=no
+  for try in 1 2; do
+    lim 300 xcrun simctl install "$id" "$APP" < /dev/null || echo "install did not finish, try $try"
+    lim 240 xcrun simctl launch --stdout="$OUT/$tag.out.txt" --stderr="$OUT/$tag.err.txt" "$id" "$ID" < /dev/null && { up=yes; break; }
+    echo "launch did not finish, try $try"
+  done
+  [ "$up" = yes ] || { echo "::error::NOT TESTED on iOS $ver, $name: the app could not be started by the Mac"; bad=1; lim 60 xcrun simctl shutdown "$id" < /dev/null; continue; }
   sleep 25
   lim 60 xcrun simctl io "$id" screenshot "$OUT/$tag.png" < /dev/null > /dev/null 2>&1
   shrink "$tag"

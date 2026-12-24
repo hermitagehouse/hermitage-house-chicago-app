@@ -5,9 +5,9 @@
 .cal i{font-style:normal;font-size:11px;color:var(--soft);padding:2px 0}
 .cal button{height:40px;border-radius:8px;border:0;padding:0;background:#fff;color:var(--ink);font:500 14px var(--body);box-shadow:none}
 .cal button.tk{background:transparent;color:#b9ada0;text-decoration:line-through}.cal button.ps{background:transparent;color:#d0c6ba}
-.cal button.far{background:#f0e9dc}.cal button.sel,.cal button.out{background:var(--green);color:#fff}.cal button.rng{background:#dfe6d3}
+.cal button.far{background-color:#f0e9dc}.cal button.hi,.key .hi:before{background-image:linear-gradient(135deg,rgba(58,42,32,.2) 50%,transparent 50%)}.cal button.ho,.key .ho:before{background-image:linear-gradient(135deg,transparent 50%,rgba(58,42,32,.2) 50%)}.cal button.nocin{background:transparent;color:#b9ada0}.cal button.tk.ho{background-color:#fff;color:var(--ink);text-decoration:none}.cal button.sel,.cal button.out{background:var(--green);color:#fff}.cal button.rng{background:#dfe6d3}
 .key{font-size:12px;color:var(--soft);display:flex;gap:12px;flex-wrap:wrap;margin:4px 0 8px}.key span:before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:#fff;border:1px solid #d6cdbf}.key .t:before{background:transparent;border-color:#b9ada0}.key .y:before{background:var(--green);border-color:var(--green)}.key .f:before{background:#f0e9dc}
-.bar{position:sticky;bottom:78px;background:var(--cream,#F5EFE3);padding:10px 0;z-index:5}
+.bar{position:sticky;bottom:calc(78px + max(env(safe-area-inset-bottom),var(--safe-bottom,0px)));background:var(--cream,#F5EFE3);padding:10px 16px;z-index:5}
 #fm label.ck{display:flex;gap:10px;align-items:flex-start;margin:10px 0}#fm label.ck input{width:auto;margin-top:4px}
 #fm .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}#fm .prow{display:grid;grid-template-columns:1.4fr 1fr .8fr;gap:6px;margin:6px 0}
 .quote{background:#fff;border:1px solid rgba(58,42,32,.12);border-radius:14px;padding:12px 14px;margin:12px 0}.quote strong{display:block;font:400 30px var(--display)}.quote small{display:block;color:var(--soft);margin:4px 0}.quote p{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:4px 0}.quote p strong{flex:none;white-space:nowrap}.quote p strong{display:inline;font:600 16px var(--body)}#fm select{width:100%;height:48px;border-radius:12px;border:1px solid rgba(58,42,32,.2);background:#fff;padding:0 10px;font:16px var(--body);margin-top:4px}#fm label.ck input[type=radio]{margin-top:2px}#fm label.ck{font-weight:400}
@@ -24,7 +24,7 @@ details.cf{margin:8px 0}details.cf summary{cursor:pointer;font-weight:600}
 .pbar{margin:4px 0 8px}.pbar strong{font:400 30px var(--display);display:block;line-height:1.1}.pbar .per{font-size:15px;color:var(--soft)}.pbar small{display:block;color:var(--ink);opacity:.8;margin:4px 0;font-size:13.5px}
 .pbar .two2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.pbar .two2 button{margin:0}
 .pop{position:fixed;inset:0;background:rgba(58,42,32,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
-.pop .in{background:var(--cream,#F5EFE3);width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));position:relative}
+.pop .in{background:var(--cream,#F5EFE3);width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(24px + max(env(safe-area-inset-bottom),var(--safe-bottom,0px)));position:relative}
 .pop .x{position:absolute;right:10px;top:8px;width:auto;height:auto;background:transparent;color:var(--ink);box-shadow:none;border:0;font:400 30px/1 var(--body);padding:4px 10px;margin:0}
 .pop h3{margin:0 30px 4px 0}.pop h4{margin:16px 0 4px}.pop table{width:100%;border-collapse:collapse}.pop td{padding:7px 0;border-bottom:1px solid rgba(58,42,32,.1);font-size:15px}.pop td:last-child{text-align:right;white-space:nowrap;padding-left:12px}.pop tr.tt td{font-weight:700;font-size:17px;border-bottom:0}.pop .nt{font-size:13.5px;color:var(--soft);margin:8px 0}
 .fp{margin:0 0 10px;font-size:16px}.fp b{font:400 22px var(--display)}.fp small{display:block;color:var(--soft);font-size:13px;margin-top:2px}
@@ -38,7 +38,7 @@ details.cf{margin:8px 0}details.cf summary{cursor:pointer;font-weight:600}
 <p class="note">Pick your check-in day, then your check-out day. The same calendar as our website.</p>
 <div class="aptp"><button class="alt on" id="a1">Apartment 1</button><button class="alt" id="a2">Apartment 2</button></div>
 <p class="note" id="help">Our minimum stay is 32 nights. Tap your first night, then your checkout day. Crossed-out nights are unavailable. Check-in is 3:00pm and checkout is 11:00am. Entry is keyless: you get a door code that is personal to you.</p>
-<div class="key"><span>Open</span><span class="t">Unavailable</span><span class="y">Yours</span><span class="f">More than a year out</span></div>
+<div class="key"><span>Open</span><span class="t">Unavailable</span><span class="hi">Check-in only</span><span class="ho">Check-out only</span><span class="y">Yours</span><span class="f">More than a year out</span></div>
 <div id="cal"><p>One moment.</p></div>
 <p class="note" id="far" hidden>Dates more than a year out need a little extra approval from us. Send the request and we will let you know.</p>
 <div class="bar card" id="bar" hidden><div id="sel"></div><button id="go">Request these dates</button></div></div>
@@ -46,18 +46,24 @@ details.cf{margin:8px 0}details.cf summary{cursor:pointer;font-weight:600}
 </main><script src="app.js"></script>
 <script>
 function CH(d){return d.toLocaleDateString('en-CA',{timeZone:'America/Chicago'})}
-var APT='1',TAKEN={},GUEST={},MIN=32,S0=null,E0=null,TODAY=CH(new Date()),BASE=new Date(TODAY+'T12:00:00'),FAR=sh(TODAY,365);
+var APT='1',TAKEN={},GUEST={},ARRIVE={},MIN=32,S0=null,E0=null,TODAY=CH(new Date()),BASE=new Date(TODAY+'T12:00:00'),FAR=sh(TODAY,365);
 function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function sh(s,n){var d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)}
 function nights(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5)}
 function nice(s){var p=s.split('-');return MO[+p[1]-1]+' '+(+p[2])+', '+p[0]}
 var calBox=document.getElementById('cal'),bar=document.getElementById('bar'),selT=document.getElementById('sel'),farN=document.getElementById('far');
 function crosses(a,b){for(var d=a;d<b;d=sh(d,1))if(TAKEN[d])return true;return false}
+// Dec 23, 2026, as on the website: once a first night is picked, a closed cleaning day can still be the checkout day when every night before it is open and no guest arrives that day.
+function outDay(k){return !!S0&&!E0&&k>S0&&!!TAKEN[k]&&!GUEST[k]&&!ARRIVE[k]&&!crosses(S0,k)}
 function cls(k){
   var c=k<TODAY?'past':(TAKEN[k]?'taken':'open');
   var turn=c==='open'&&(GUEST[sh(k,-1)]?'after':(GUEST[sh(k,1)]?'before':''));
   if(turn&&!(S0&&!E0&&k>S0&&turn==='before'))c='taken';
+  if(c==='taken'&&outDay(k))c='open';
   return c}
+// Half days, as on the website (Dec 23, 2026): the first open day after a closed one can only be a check-in; the closed day before an arrival can only be a check-out. Drawn half shaded.
+function shut(k){return k<TODAY||!!TAKEN[k]||!!GUEST[sh(k,-1)]||!!GUEST[sh(k,1)]}
+function halfDay(k){var y=sh(k,-1);if(y<TODAY)return '';return !shut(k)?(shut(y)?'in':''):(!shut(y)&&!GUEST[k]&&!ARRIVE[k]?'out':'')}
 var SHOWN=6;
 function draw(){
   calBox.innerHTML='';var NM=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -72,11 +78,17 @@ function draw(){
       var c=cls(key),open=c==='open';
       if(c==='past')b.className='ps';else if(c==='taken')b.className='tk';else if(key>=FAR)b.className='far';
       if(open&&S0&&key===S0)b.className='sel';else if(E0&&key===E0&&c!=='past')b.className='out';else if(open&&S0&&E0&&key>S0&&key<E0)b.className='rng';
+      if(noCheckIn(key)&&/^(|far)$/.test(b.className))b.className='nocin';
+      var half=/^(|far|tk)$/.test(b.className)?halfDay(key):'';if(half){b.className+=half==='in'?' hi':' ho';b.setAttribute('aria-label',NM[m.getMonth()]+' '+day+', check-'+half+' only')}
       b.onclick=function(){if(open||(E0&&key===E0))pick(key)};g.appendChild(b)})(dd)}
     mo.appendChild(g);calBox.appendChild(mo)}
   if(SHOWN<24){var more=el('button','Show 6 more months','alt');more.type='button';more.style.marginTop='14px';more.onclick=function(){var y=document.documentElement.scrollTop||document.body.scrollTop;SHOWN=Math.min(24,SHOWN+6);draw();window.scrollTo(0,y)};calBox.appendChild(more)}
 }
+// The website takes no new request with a check-in on or after CUT; the day and the words come from the site. Such a day can still be a checkout.
+var CUT='',CUTWORDS='';
+function noCheckIn(k){return !!CUT&&k>=CUT&&!(S0&&!E0&&k>S0)}
 function pick(k){
+  if(noCheckIn(k)){S0=E0=null;return upd(CUTWORDS||'Choose an earlier check-in.')}
   if(!S0||E0||k<=S0){S0=k;E0=null;return upd()}
   if(crosses(S0,k)){S0=k;E0=null;return upd('Some of those nights are unavailable. Pick a first night again, or choose a checkout day before the next taken night.')}
   if(nights(S0,k)<MIN){return upd('Our minimum stay is '+MIN+' nights. Pick a checkout day on or after '+nice(sh(S0,MIN))+'.')}
@@ -93,9 +105,9 @@ function load(){
   calBox.innerHTML='<p>One moment.</p>';
   api('/api/availability?apt='+APT).then(function(d){
     if(!d||d.ok===false||!d.taken){calBox.innerHTML='';calBox.appendChild(el('p','The calendar isn’t loading right now. Write to us at hello@hermitagehousechicago.com and we’ll tell you which dates are open.','err'));return}
-    TAKEN={};GUEST={};d.taken.forEach(function(k){TAKEN[k]=1});(d.guest||d.taken).forEach(function(k){GUEST[k]=1});draw()});
+    TAKEN={};GUEST={};ARRIVE={};d.taken.forEach(function(k){TAKEN[k]=1});(d.guest||d.taken).forEach(function(k){GUEST[k]=1});(d.arrive||d.taken).forEach(function(k){ARRIVE[k]=1});draw()});
 }
-api('/api/rules').then(function(r){if(r&&r.minNights){MIN=+r.minNights;document.getElementById('help').textContent=document.getElementById('help').textContent.replace('32 nights',MIN+' nights')}});
+api('/api/rules').then(function(r){if(r&&r.minNights){MIN=+r.minNights;document.getElementById('help').textContent=document.getElementById('help').textContent.replace('32 nights',MIN+' nights')}if(r&&r.noCheckInFrom){CUT=r.noCheckInFrom;CUTWORDS=r.noCheckInWords||'';if(calBox.querySelector('.cal'))draw()}});
 ['1','2'].forEach(function(a){document.getElementById('a'+a).onclick=function(){APT=a;S0=E0=null;bar.hidden=true;farN.hidden=true;document.getElementById('a1').className='alt'+(a==='1'?' on':'');document.getElementById('a2').className='alt'+(a==='2'?' on':'');load()}});
 document.getElementById('go').onclick=function(){form()};
 document.getElementById('back').onclick=function(e){e.preventDefault();v2.hidden=true;v1.hidden=false;window.scrollTo(0,0)};

@@ -101,11 +101,32 @@ function profileFrom(me, old) {
   var pets = me.pets; if (Array.isArray(pets)) pets = pets.map(function (x) { return typeof x === 'string' ? x : (x.name || ''); }).join(', '); else if (pets && typeof pets === 'object') pets = pets.name || ''; else if (pets === true) pets = 'Yes'; else if (!pets) pets = '';
   return { name: me.name || '', email: me.email || '', phone: me.phone || '', others: oth, pets: String(pets), nEmail: !(me.notify && me.notify.email === false), nPush: !(me.notify && me.notify.push === false) };
 }
+// iOS 27 sometimes opens a page without telling it how much room the clock needs (0 instead of about 60), so the page slides under the clock.
+// When that happens, ask the phone for the height of its status bar and keep that much room; app.css and shallwe-app.css use the larger of the two.
+(function () {
+  if (!window.Capacitor || !Capacitor.getPlatform || Capacitor.getPlatform() !== 'ios' || !P.StatusBar || !P.StatusBar.getInfo) return;
+  var root = document.documentElement, probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';
+  function clear() { root.style.removeProperty('--safe-top'); root.style.removeProperty('--safe-bottom'); }
+  function look() {
+    if (!probe.parentNode) root.appendChild(probe);
+    if (probe.offsetHeight) return clear();
+    P.StatusBar.getInfo().then(function (i) {
+      var h = i && i.visible !== false ? Math.round(i.height || 0) : 0;
+      if (probe.offsetHeight || !h) return clear();
+      root.style.setProperty('--safe-top', h + 'px');
+      root.style.setProperty('--safe-bottom', h > 40 ? '34px' : '20px');   // a phone with a home bar, or an iPad
+    }).catch(function () {});
+  }
+  [0, 250, 800, 2000, 5000].forEach(function (ms) { setTimeout(look, ms); });
+  window.addEventListener('resize', function () { setTimeout(look, 300); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(look, 300); });
+})();
 function leaveDemo() { LS.removeItem('demo'); ['stay', 'trip', 'safety', 'checks', 'profile', 'chat', 'token', 'rv_door', 'rv_wifi', 'rv_garage'].forEach(kvDel); }
 function signedIn() { return kv('stay').then(function (v) { return !!v; }); }
 (function () {
   if (!DEMO) return;
-  var d = document.createElement('div'); d.style.cssText = 'background:#3A2A20;color:#F5EFE3;font:600 12px sans-serif;text-align:center;padding:calc(6px + env(safe-area-inset-top)) 6px 6px;margin-top:calc(-1 * env(safe-area-inset-top));position:sticky;top:0;z-index:20';
+  var d = document.createElement('div'); d.style.cssText = 'background:#3A2A20;color:#F5EFE3;font:600 12px sans-serif;text-align:center;padding:calc(6px + max(env(safe-area-inset-top),var(--safe-top,0px))) 6px 6px;margin-top:calc(-1 * max(env(safe-area-inset-top),var(--safe-top,0px)));position:sticky;top:0;z-index:20';
   d.textContent = 'Sample stay for testing. Nothing here is real or sent. ';
   var x = document.createElement('a'); x.textContent = 'Leave sample'; x.href = 'index.html'; x.style.color = '#EBD3CB'; x.onclick = leaveDemo; d.appendChild(x);
   document.addEventListener('DOMContentLoaded', function () { document.body.insertBefore(d, document.body.firstChild); });
@@ -118,7 +139,7 @@ function signedIn() { return kv('stay').then(function (v) { return !!v; }); }
   kv('htoken').then(function (t) {
     if (!t) return;
     if (LS.getItem('travel') !== '1') { location.replace('host.html'); return; }
-    var d = document.createElement('div'); d.style.cssText = 'background:#3A2A20;color:#F5EFE3;font:600 12px sans-serif;text-align:center;padding:calc(6px + env(safe-area-inset-top)) 6px 6px;margin-top:calc(-1 * env(safe-area-inset-top));position:sticky;top:0;z-index:20';
+    var d = document.createElement('div'); d.style.cssText = 'background:#3A2A20;color:#F5EFE3;font:600 12px sans-serif;text-align:center;padding:calc(6px + max(env(safe-area-inset-top),var(--safe-top,0px))) 6px 6px;margin-top:calc(-1 * max(env(safe-area-inset-top),var(--safe-top,0px)));position:sticky;top:0;z-index:20';
     d.textContent = 'You are in traveling mode. ';
     var x = document.createElement('a'); x.textContent = 'Switch to hosting'; x.href = 'host.html'; x.style.color = '#EBD3CB'; x.onclick = function () { LS.removeItem('travel'); }; d.appendChild(x);
     if (document.body) document.body.insertBefore(d, document.body.firstChild); else document.addEventListener('DOMContentLoaded', function () { document.body.insertBefore(d, document.body.firstChild); });

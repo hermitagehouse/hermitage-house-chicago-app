@@ -3,7 +3,7 @@
   "appName": "Hermitage House Chicago",
   "webDir": "www",
   "ios": {
-    "contentInset": "automatic"
+    "contentInset": "never"
   },
   "plugins": {
     "SplashScreen": {

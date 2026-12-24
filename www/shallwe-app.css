@@ -6,11 +6,11 @@
 @font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken-grotesk-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken-grotesk-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
 html{background:#EDF4F9;-webkit-tap-highlight-color:transparent}
-body.places{padding-top:env(safe-area-inset-top);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+body.places{padding-top:max(env(safe-area-inset-top),var(--safe-top,0px));padding-bottom:calc(76px + max(env(safe-area-inset-bottom),var(--safe-bottom,0px)))}
 #g-top{padding-top:14px;padding-bottom:0}
 #g-live{padding-top:22px;padding-bottom:28px}
 /* the app's bottom bar, the same as in app.css */
-.tabs{margin:0;gap:0;overflow:visible;position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:#EDF4F9;border-top:1px solid rgba(58,42,32,.15);padding:8px 4px calc(8px + env(safe-area-inset-bottom));font-family:var(--body);line-height:1.55}
+.tabs{margin:0;gap:0;overflow:visible;position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:#EDF4F9;border-top:1px solid rgba(58,42,32,.15);padding:8px 4px calc(8px + max(env(safe-area-inset-bottom),var(--safe-bottom,0px)));font-family:var(--body);line-height:1.55}
 .tabs a{position:relative;flex:1;text-align:center;text-decoration:none;color:#5C4A3E;font-size:11.5px;font-weight:600;padding:2px 0}
 .tabs a svg{display:block;margin:0 auto 3px;width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tabs a.on{color:#1B3358}.tabs a.on svg{stroke:#C8102E;stroke-width:2.2}
@@ -19,7 +19,7 @@ body.places{padding-top:env(safe-area-inset-top);padding-bottom:calc(76px + env(
 .places .sw-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .places .sw-acts button{font:inherit;font-size:15px;font-weight:600;min-height:44px;color:var(--pink);background:#fff;border:1.5px solid var(--pline);border-radius:999px;cursor:pointer}
 .places .sw-acts button[aria-pressed="true"]{background:var(--pink);border-color:var(--pink);color:#fff}
-.gpop-body{padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+.gpop-body{padding-bottom:calc(22px + max(env(safe-area-inset-bottom),var(--safe-bottom,0px)))}
 /* no empty space where a hidden list or button would be, and the longest mood name fits its square on the smallest phones */
 .places #g-list:empty,.places .gmorewrap:has(>button[hidden]){display:none}
 .places #g-blockclub{margin:0}

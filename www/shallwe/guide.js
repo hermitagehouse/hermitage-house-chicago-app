@@ -198,16 +198,84 @@
   // word of its own, singular or plural ("pastry" finds "pastries"; "park" does not find "parking"); five letters or more also match while still being typed.
   // Places found the first way are listed ahead of the ones found only in the write-up. 0 means not found.
   function plain(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\u2018\u2019']/g, ''); }
+  // Dec 23, 2026 (Hannah: "we do want people to be able to find what they're looking for"): different spellings of one word count as the same word,
+  // on the cards and in the search box, and a place whose name, type or area holds the whole word comes before one that only holds the letters.
+  var SAME = [[/\b(szech[a-z]*|sichuanese)\b/g, 'sichuan'], [/\b(barbecue[sd]?|barbeque[sd]?|bar b q)\b/g, 'bbq'], [/\bchina town\b/g, 'chinatown'], [/\bhotpot\b/g, 'hot pot'], [/\bdimsum\b/g, 'dim sum'], [/\bhotdog(s?)\b/g, 'hot dog$1'], [/\bicecream\b/g, 'ice cream'], [/\bdoughnut(s?)\b/g, 'donut$1'], [/\bshwarma\b/g, 'shawarma'], [/\bfalafels?\b/g, 'falafel'],
+    [/\b(west|south)loop\b/g, '$1 loop'], [/\b(lincoln|wicker|hyde|rogers)park\b/g, '$1 park'], [/\b(logan|lincoln)square\b/g, '$1 square'], [/\b(old|west)town\b/g, '$1 town'], [/\brivernorth\b/g, 'river north'], [/\bnorthcenter\b/g, 'north center'], [/\bgoldcoast\b/g, 'gold coast'], [/\bgooseisland\b/g, 'goose island'], [/\blittlevillage\b/g, 'little village'],   // areas typed as one word
+    [/\bdeepdish\b/g, 'deep dish'], [/\bbagle(s?)\b/g, 'bagel$1'], [/\bsandwhich(es)?\b/g, 'sandwich$1'], [/\bcocktial(s?)\b/g, 'cocktail$1']];   // food words often typed this way
+  function asWords(s) { s = ' ' + plain(s).replace(/[^a-z0-9]+/g, ' ').trim() + ' '; SAME.forEach(function (x) { s = s.replace(x[0], x[1]); }); return s; }
+  function wordsOf(p) { if (p._words === undefined) { p._head = asWords([p.name, p.type, hoodOf(p), p.kind].join(' ')); p._words = asWords([p.name, p.type, hoodOf(p), p.kind, p.note, p.hnote].concat(p.tags || []).join(' ')); } return p._words; }
   function searchRank(p, q) {
-    if (!q || (p.name + ' ' + p.type + ' ' + hoodOf(p) + ' ' + p.kind).toLowerCase().indexOf(q) >= 0) return 1;
-    var ws = plain(q).split(/[^a-z0-9]+/).filter(Boolean); if (!ws.length) return 0;
-    if (p._words === undefined) p._words = ' ' + plain([p.name, p.type, hoodOf(p), p.kind, p.note, p.hnote].concat(p.tags || []).join(' ')).replace(/[^a-z0-9]+/g, ' ') + ' ';
+    if (!q) return 1;
+    wordsOf(p); var qw = asWords(q);
+    if (q.length > 2 && /\w\.\w/.test(p.name) && plain(p.name).replace(/[^a-z0-9]/g, '') === plain(q).replace(/[^a-z0-9]/g, '')) return 1;   // "sky" finds S.K.Y.
+    if (qw.trim() && (p._head.indexOf(qw) >= 0 || p._head.indexOf(qw.replace(/ $/, 's ')) >= 0)) return 1;
+    if ((p.name + ' ' + p.type + ' ' + hoodOf(p) + ' ' + p.kind).toLowerCase().indexOf(q) >= 0) return 1.5;
+    var tight = q.length > 5 && plain(q).replace(/[^a-z0-9]/g, ''); if (tight && tight.length > 5 && plain(p.name).replace(/[^a-z0-9]/g, '').indexOf(tight) >= 0) return 1.5;   // "jp graziano" finds J.P. Graziano
+    var ws = qw.split(' ').filter(Boolean); if (!ws.length) return 0;
     return ws.every(function (w) {
       var m = /^(.{2,})(y|ies)$/.exec(w), pat = w.length > 3 && m ? m[1] + '(y|ie|ies) ' : w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) + '(s|es)? ' : w.length >= 5 ? w : w + '(s|es)? ';
       return new RegExp(' ' + pat).test(p._words);
     }) ? 2 : 0;
   }
-  function searchText() { return $('g-q').value.trim().toLowerCase(); }
+  // A misspelled word ("pizzza") that finds nothing at all is read as the closest word the cards use, and the count line says so.
+  // Only words from names, types and areas are offered, never everyday words from a write-up, and a diet word is never changed (guardian, Dec 23). "Soul" is left alone too, so soul food is not read as sour (QA, Dec 23).
+  var fixFor = null, fixTo = '', DIET = /^(halal|kosher|vegan|vegetarian|veggie|celiac|coeliac|gluten|dairy|lactose|keto|paleo|nuts?|peanuts?|allerg\w*|pescatarian|soy|sugar|soul)$/;
+  function near(a, b, most) {   // letters added, missing, changed or swapped, up to "most"
+    if (Math.abs(a.length - b.length) > most) return 9;
+    var d = [], i, j; for (i = 0; i <= a.length; i++) { d[i] = [i]; } for (j = 1; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); }
+    return d[a.length][b.length];
+  }
+  function spelled(q) {
+    if (fixFor === q) return fixTo;
+    fixFor = q; fixTo = q;
+    if (q.length < 4 || places.some(function (p) { return searchRank(p, q) > 0; })) return q;
+    var count = {}; places.forEach(function (p) { var seen = {}; wordsOf(p); p._head.split(' ').forEach(function (w) { if (w.length > 3 && !seen[w]) { seen[w] = 1; count[w] = (count[w] || 0) + 1; } }); });
+    var t = asWords(q).trim().split(' ').map(function (w) {
+      if (w.length < 4 || count[w] || DIET.test(w)) return w;
+      var most = w.length >= 10 ? 2 : 1, best = w, bd = 9;
+      Object.keys(count).forEach(function (v) { if (v[0] !== w[0] && !(v[0] === w[1] && v[1] === w[0])) return; var x = near(w, v, most); if (x <= most && (x < bd || (x === bd && count[v] > count[best]))) { bd = x; best = v; } });
+      return best;
+    }).join(' ');
+    if (places.some(function (p) { return searchRank(p, t) > 0; })) fixTo = t;
+    return fixTo;
+  }
+  function searchText() { return spelled($('g-q').value.trim().toLowerCase().replace(/\s+near(by| me| by)$/, '')); }
+  // Kind of food (Dec 23, 2026): most food cards say only "Restaurant", so this reads the name, the type and the write-up. A bar or coffee shop counts by its name and type only.
+  var CUISINES = [
+    ['American and comfort food', 'american|gastropub|comfort food|diner|supper club'],
+    ['Barbecue and Southern', 'bbq|smokehouse|southern|soul food|cajun|creole|fried chicken|hot chicken|ribs|new orleans|brisket'],
+    ['Burgers, hot dogs and beef', 'burgers?|hot dogs?|italian beef'],
+    ['African and Caribbean', 'ethiopian|african|jamaican|caribbean|nigerian|senegalese|eritrean|haitian|belizean'],
+    ['Chinese', 'chinese|dim sum|sichuan|cantonese|hunan|taiwanese|hot pot|xinjiang|fujianese'],
+    ['European', 'french|spanish|tapas|german|polish|swedish|scandinavian|georgian|british|french bistro|brasserie|pierogi|belgian|portuguese|ukrainian'],
+    ['Indian', 'indian|pakistani|tandoori|biryani|nepali|nepalese'],
+    ['Italian', 'italian(?! beef)|pasta|trattoria|sicilian|ristorante|osteria'],
+    ['Japanese and sushi', 'japanese|sushi|ramen|izakaya|omakase|udon'],
+    ['Korean', 'korean|kimchi|bibimbap'],
+    ['Latin American', 'peruvian|venezuelan|cuban|puerto rican|argentine|argentinian|brazilian|colombian|ecuadorian|arepas?|empanadas?|jibaritos?|latin american|south american'],
+    ['Mediterranean and Middle Eastern', 'mediterranean|greek|lebanese|turkish|persian|levantine|middle eastern|israeli|falafel|hummus|syrian|palestinian|shawarma'],
+    ['Mexican', 'mexican|tex mex|tacos?|taqueria|oaxacan|birria|burritos?|enchiladas|carnitas'],
+    ['Pizza', 'pizzas?|pizzeria|deep dish'],
+    ['Seafood', 'seafood|oysters?|lobster|crab|mariscos'],
+    ['Steak', 'steaks?|steakhouse|chophouse'],
+    ['Tasting menus', '(?!)'],   // read from the card's "Coursed or chef's menu" line, not from its words
+    ['Thai and Vietnamese', 'thai|vietnamese|pho|banh mi|laotian']
+  ].map(function (x) { return [x[0], new RegExp(' (?:' + x[1] + ') ')]; });
+  // Cards whose write-up reads the wrong way, or that are filed under Bars but are restaurants, by name (guardian's list, Dec 23, 2026). These win over the words above.
+  var FOODS = { 'La Licor Panamericana': ['Latin American'], 'Amaru': ['Latin American'], 'Brasero': ['Latin American'], 'Carnivale': ['Latin American'], 'Hawksmoor': ['Steak', 'Seafood'], 'Somerset': ['Mediterranean and Middle Eastern'], 'Kama': ['Indian'], "Flub A Dub Chub's": ['Burgers, hot dogs and beef'], 'Jin Ju': ['Korean'], 'Kayao': ['Latin American'], 'Kizami Sushi': ['Japanese and sushi'], 'Crying Tiger': ['Thai and Vietnamese'], 'Perilla Korean Fare': ['Korean', 'Barbecue and Southern'],
+    "Moe's Cantina, Wrigleyville": ['Mexican'], "Moe's Cantina (River North)": ['Mexican'], 'El Mariachi Tequila Bar & Grill': ['Mexican'], 'Old Pueblo Cantina': ['Mexican'], 'Siena Tavern': ['Italian'], 'Figo Wine Bar': ['Italian'], 'Bar Sotto': ['Italian'], 'ROOP Restaurant & Bar': ['Indian'], 'Bar Goa': ['Indian'], 'Andros Taverna': ['Mediterranean and Middle Eastern'], 'Ina Mae Tavern': ['Barbecue and Southern', 'Seafood'], "Sheffield's Wine & Beer Garden": ['Barbecue and Southern'], "Hugo's Frog Bar": ['Seafood', 'Steak'], 'Tavern On Rush': ['Steak', 'Seafood'], 'BITES Asian Kitchen + Bar': ['Japanese and sushi'], 'Gaijin': ['Japanese and sushi'], "Table, Donkey and Stick": ['European'],
+    'Go 4 Food': ['Chinese', 'Seafood'], 'Happy Cafe': ['Chinese'], 'Cariño': ['Latin American'], 'The Alston': ['Steak'], 'RPM Steak': ['Steak', 'Seafood'],
+    'Alulu Brewery and Pub': ['American and comfort food', 'Burgers, hot dogs and beef', 'Pizza'], "Simone's": ['American and comfort food', 'Mexican', 'Burgers, hot dogs and beef', 'Pizza'], "Stussy's Diner": ['American and comfort food'], "Norman's Bistro": ['Barbecue and Southern', 'Latin American'], 'Off Hours at the Ramova': ['American and comfort food', 'Burgers, hot dogs and beef'], "Ricobene's": ['Italian', 'Pizza', 'Burgers, hot dogs and beef'],
+    'Momotaro': ['Japanese and sushi'], 'Taqueria Chingón': ['Mexican'], 'Publican Quality Meats': ['American and comfort food'], 'Rose Mary': ['Italian', 'European'], 'Miles Tavern': ['Seafood', 'Steak'], 'Creepies': ['European'], 'Urbanbelly, Fulton Market': ['Korean', 'Japanese and sushi'], 'Dawn A.M. Eatery': ['Barbecue and Southern', 'American and comfort food'], 'Mahari': ['African and Caribbean', 'Barbecue and Southern'], 'Truth Be Told': ['European', 'American and comfort food'], 'Valois': ['American and comfort food'] };
+  function cuisineOk(p, name) {
+    if (FOODS[p.name] && name !== 'Tasting menus') return FOODS[p.name].indexOf(name) >= 0;
+    if (!kindIn(p, ['Food', 'Bars', 'Coffee and bakeries'])) return false;
+    if (name === 'Tasting menus') return !!p.coursed;
+    var c = CUISINES.filter(function (x) { return x[0] === name; })[0]; wordsOf(p);
+    return !!c && c[1].test(p.kind === 'Food' ? p._words : p._head);
+  }
   function matches(p) {
     if (mode === 'mood') return moodMatch(p);
     if (!matchesMine(p)) return false;
@@ -221,6 +289,7 @@
     if ($('g-time').value && !($('g-time').value === 'brunch' ? brunch(p) : time(p, $('g-time').value))) return false;
     if ($('g-vibe').value && p.vibes.indexOf($('g-vibe').value) < 0) return false;
     for (var gk in likeOn) if (likeOn[gk] && !goodFor(p, gk)) return false;   // the clickable bubbles: every chosen one must fit
+    if ($('g-food').value && !cuisineOk(p, $('g-food').value)) return false;
     if ($('g-hood').value && hoodOf(p) !== $('g-hood').value) return false;
     return searchRank(p, searchText()) > 0;
   }
@@ -254,6 +323,11 @@
   ];
   function shutOn(p, k) { return SHORT_CLOSINGS.some(function (c) { return c.name === p.name && c.from <= k && k <= c.to; }); }
   function markClosings(list) { list.forEach(function (p) { if (!p.temp) SHORT_CLOSINGS.forEach(function (c) { if (c.name === p.name && c.from <= today && today <= c.to) p.temp = c.line; }); }); }
+  // Holiday hours (Hannah, Dec 22, 2026): on these days only, Chicago time, one line at the top of the guide and one by the hours in a place's window,
+  // because most cards hold weekly hours and a holiday can change them. It comes and goes by itself.
+  var HOLIDAY_DAYS = ['2026-12-24', '2026-12-25', '2026-12-31', '2027-01-01'], HOLIDAY_LINE = 'Holiday hours may differ. Check before you go.';
+  function holidayLine() { var h = document.createElement('p'); h.className = 'gholiday'; h.textContent = HOLIDAY_LINE; return h; }
+  function isHoliday() { return HOLIDAY_DAYS.indexOf(today) >= 0; }
   function openNow(p) {
     if (p.temp) return false;   // Dec 11, 2026: a temporarily closed place never shows "Open now" or passes the Open now filter (seen on Del Sur)
     var rules = parseHours(p.hours); if (!rules.length) return null;
@@ -352,7 +426,7 @@
     var c = card(p); c.classList.add('inpop');
     var n = c.querySelector('.gnote'); if (n) { n.classList.add('open'); n.classList.remove('hid'); }
     var m = c.querySelector('.gmore'); if (m) m.remove();
-    var hb = c.querySelector('.ghours'); if (hb) { var hp = document.createElement('p'); hp.className = 'ghours-text'; hp.textContent = p.hours; var hh = document.createElement('p'); hh.className = 'gdetail'; var hbb = document.createElement('b'); hbb.textContent = 'Hours'; hh.appendChild(hbb); hb.remove(); c.appendChild(hh); c.appendChild(hp); if (hours) hp.id = 'gpop-hours'; }   // the hours go under the links in the window (the button lives in the links row since the rows layout)
+    var hb = c.querySelector('.ghours'); if (hb) { var hp = document.createElement('p'); hp.className = 'ghours-text'; hp.textContent = p.hours; var hh = document.createElement('p'); hh.className = 'gdetail'; var hbb = document.createElement('b'); hbb.textContent = 'Hours'; hh.appendChild(hbb); hb.remove(); c.appendChild(hh); if (isHoliday() && !p.temp) c.appendChild(holidayLine()); c.appendChild(hp); if (hours) hp.id = 'gpop-hours'; }   // the hours go under the links in the window (the button lives in the links row since the rows layout)
     b.appendChild(c);
     pop.classList.add('on'); document.body.style.overflow = 'hidden';
     var x = pop.querySelector('.gpop-x'); x.focus();
@@ -450,11 +524,12 @@ function hoodDist(h) { var pt = HOOD[h]; if (!pt) return 999; return milesAway({
     // "Our picks first" (Hannah, Oct 14, 12:57pm): upcoming festivals and events first (soonest first), then her own places (from her guides,
     // and the ones she asked for), then everything else, then past events. Sorting only changes the order; search and filters see every place.
     // Default is "Any" (Hannah, Oct 15, 1:34pm: no sort unless chosen, like the other choices): the list's own order, only past events last. "Seasonal and events first" is the old default, now a choice.
-    var ev = how === 'events', sq = mode === 'mood' ? '' : searchText();
+    var ev = how === 'events', sq = mode === 'mood' ? '' : searchText(), food = mode === 'mood' ? 0 : $('g-food').selectedIndex && CUISINES.map(function (c) { return c[0]; }).indexOf($('g-food').value) + 1;
     var grp = function (p) { return isPast(p) ? 3 : (p.from && ev ? 0 : (ev && p.pick ? 1 : 2)); };
     list = list.map(function (p, i) { return { p: p, i: i }; }).sort(function (x, y) {
       var gx = grp(x.p), gy = grp(y.p); if (gx !== gy) return gx - gy;
       if (sq) { var sx = searchRank(x.p, sq), sy = searchRank(y.p, sq); if (sx !== sy) return sx - sy; }   // a name or type match comes before a write-up match
+      if (food) { var fx = FOODS[x.p.name] || CUISINES[food - 1][1].test(x.p._head) ? 0 : 1, fy = FOODS[y.p.name] || CUISINES[food - 1][1].test(y.p._head) ? 0 : 1; if (fx !== fy) return fx - fy; }   // a place that says the food in its name or type comes before one that only mentions it
       if (gx === 0) return (x.p.from < y.p.from ? -1 : (x.p.from > y.p.from ? 1 : x.i - y.i));
       if (how === 'az') return x.p.name.localeCompare(y.p.name);
       if (mode === 'mood' && how === 'near') return rank(x.p) - rank(y.p) || (y.p.pick ? 1 : 0) - (x.p.pick ? 1 : 0) || x.p.name.localeCompare(y.p.name);   // closest first, Hannah's picks ahead at the same distance
@@ -468,7 +543,8 @@ function hoodDist(h) { var pt = HOOD[h]; if (!pt) return 999; return milesAway({
     var mb = $('g-more'), left = Math.max(0, list.length - showCount);
     if (mb) { mb.hidden = left <= 0 || (mode === 'mood' && ans.group); mb.textContent = 'Show more places (' + Math.min(pageSize(), left) + ' more, ' + left + ' left)'; }
     var hoursSoon = on.open && !places.some(function (p) { return parseHours(p.hours).length; });
-    $('g-count').textContent = list.length ? list.length + (list.length === 1 ? ' place' : ' places') + (list.length > showCount ? ', showing the first ' + showCount : '') : (hoursSoon ? 'We are still adding opening hours, so Open now will fill in soon.' : (feat.length ? '' : 'Nothing matches those filters yet. Try taking one off.'));
+    var typed = $('g-q').value.trim().toLowerCase(), read = sq && sq !== typed ? 'Showing results for "' + sq + '". ' : '';
+    $('g-count').textContent = list.length ? read + list.length + (list.length === 1 ? ' place' : ' places') + (list.length > showCount ? ', showing the first ' + showCount : '') : (hoursSoon ? 'We are still adding opening hours, so Open now will fill in soon.' : (feat.length ? '' : 'Nothing matches those filters yet. Try taking one off.'));
     if (mode === 'mood') $('g-mood-sub').textContent = list.length ? list.length + (list.length === 1 ? ' place' : ' places') + (ans.group ? ' in ' + hoodCount(list) + (hoodCount(list) === 1 ? ' neighborhood' : ' neighborhoods') : (mood.key === 'somethings-on' ? ', soonest first' : ', closest first') + (list.length > showCount ? ', showing the first ' + showCount : '')) : '';
   }
   // Cards in a row are the same height, closed (Hannah, Oct 19, 7:54am: "the boxes be consistent, as opposed to like dead space in between"). Opening
@@ -515,7 +591,7 @@ function hoodDist(h) { var pt = HOOD[h]; if (!pt) return 999; return milesAway({
     // Nov 28, 2026 (Hannah, 1:23pm: "hide events that will show up again"): an event whose last day has passed is hidden, not shown under "Back next year". Its card is kept; it shows again when its dates are set for the next time.
     markClosings(d.places);
     places = d.places.filter(inSeason).filter(function (p) { return !isPast(p); });
-    $('g-soon').hidden = true; live.hidden = false; $('g-preview').hidden = !d.preview;
+    $('g-soon').hidden = true; live.hidden = false; if (isHoliday() && !live.querySelector('.gholiday')) live.insertBefore(holidayLine(), live.firstChild); $('g-preview').hidden = !d.preview;
     // The three looks of the page: the mood tiles (landing), one mood's places, or the old search and filters (the "Search" line).
     function paint() {
       var m = mode, step = m === 'who' || m === 'cons';
@@ -619,6 +695,7 @@ function hoodDist(h) { var pt = HOOD[h]; if (!pt) return 999; return milesAway({
     var uniq = function (f) { var o = {}; places.forEach(function (p) { [].concat(p[f]).forEach(function (x) { if (x) o[x] = 1; }); }); return Object.keys(o).sort(); };
     fill($('g-time'), TIMES);
     fill($('g-vibe'), uniq('vibes'));
+    fill($('g-food'), CUISINES.map(function (x) { return x[0]; }).filter(function (k) { return places.some(function (p) { return cuisineOk(p, k); }); }));
     // The filters are drop-down checkbox lists (Hannah, Oct 10, 2026: 'the bubble filters are pretty messy... a drop down checkbox filter with all those options instead').
     // One list per group: needs (diet, dogs, open now, happy hour), kind of place, good for. Ticked boxes show as small tags under the row.
     var KINDS = ['Food', 'Coffee and bakeries', 'Bars', 'Parks and outdoors', 'Culture', 'Festivals and events', 'Shopping', 'Fitness and self-care', 'Essentials'], ks = uniq('kind');   // Nov 30, 2026 (Hannah): Practical is folded into Essentials
@@ -668,7 +745,7 @@ function hoodDist(h) { var pt = HOOD[h]; if (!pt) return 999; return milesAway({
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
     refresh();
     var hs = uniq('hood').filter(function (h) { return h !== 'Around the city'; }); if (places.some(function (p) { return p.exp; })) hs.push('Around the city'); hs.forEach(function (v) { var o = document.createElement('option'); o.value = v; o.textContent = v; $('g-hood').appendChild(o); });
-    ['g-time', 'g-vibe', 'g-hood', 'g-sort'].forEach(function (id) { $(id).addEventListener('change', draw); });
+    ['g-time', 'g-vibe', 'g-hood', 'g-food', 'g-sort'].forEach(function (id) { $(id).addEventListener('change', draw); });
     $('g-q').addEventListener('input', draw);
     if ($('g-more')) $('g-more').addEventListener('click', function () { showCount += pageSize(); draw(true); });
     mine = readPicks();
